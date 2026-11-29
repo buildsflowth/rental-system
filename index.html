@@ -40,6 +40,15 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .brand{display:flex;align-items:center;gap:12px;padding:22px 20px 18px;border-bottom:1px solid var(--line)}
 .logo{width:42px;height:42px;border-radius:12px;background:var(--brown);color:#fff;display:grid;place-items:center;flex:none}
 .logo svg.i{width:22px;height:22px}
+.logo{position:relative;overflow:hidden}
+.logo img{width:100%;height:100%;object-fit:cover;display:block}
+body.can-logo .logo{cursor:pointer}
+body.can-logo .logo::after{content:'';position:absolute;inset:0;background:rgba(0,0,0,.35) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M4 8h3l2-3h6l2 3h3v11H4z'/%3E%3Ccircle cx='12' cy='13' r='3.5'/%3E%3C/svg%3E") center/20px no-repeat;opacity:0;transition:opacity .15s}
+body.can-logo .logo:hover::after{opacity:1}
+.logo-edit{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.logo-edit .pv{width:120px;height:120px;border-radius:24px;background:var(--brown);color:#fff;display:grid;place-items:center;overflow:hidden}
+.logo-edit .pv img{width:100%;height:100%;object-fit:cover}
+.logo-edit .pv svg.i{width:56px;height:56px}
 .brand-txt{min-width:0;flex:1}
 .brand-name{font-weight:600;font-size:16px;line-height:1.3;word-break:break-word}
 .brand-edit{border:0;background:none;color:var(--muted);font-size:12px;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
@@ -370,6 +379,10 @@ body.is-staff [onclick^="delete"],body.is-staff [onclick^="unpay"],body.is-staff
 .seg input:checked+span{background:#fff;color:var(--brown-dd);box-shadow:0 1px 3px rgba(80,55,30,.15)}
 .extra-box{border-color:var(--beige-2);background:#FFFCF7}
 .ph-wrap{margin-top:12px}
+.field .ph-wrap{margin-top:4px}
+.proof-bar{display:flex;align-items:center;gap:12px;background:var(--egg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px}
+.proof-bar img{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;background:#fff}
+.proof-bar .grow{flex:1;min-width:0}
 .ph-add{display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px dashed var(--beige-2);border-radius:12px;padding:12px;color:var(--brown-d);font-size:14px;cursor:pointer;background:var(--egg);min-height:56px}
 .ph-add:hover{border-color:var(--brown)}
 .ph{position:relative;display:inline-block;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--egg)}
@@ -452,7 +465,7 @@ img.ph-missing{opacity:.3}
 
 <aside class="sidebar" id="sidebar">
   <div class="brand">
-    <div class="logo"><svg class="i" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg></div>
+    <div class="logo" id="brandLogo" onclick="openLogo()"><svg class="i" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg></div>
     <div class="brand-txt">
       <div class="brand-name" id="brandName">ระบบจัดการห้องเช่า</div>
       <button class="brand-edit" onclick="editSystemName()"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>เปลี่ยนชื่อระบบ</button>
@@ -742,7 +755,9 @@ const Mock = (() => {
     apiSave(pin, name, obj){ load(); auth(pin); const r = up(name, obj); save(); return r; },
     apiSaveMany(pin, name, list){ load(); auth(pin); const r = list.map(o => up(name, o)); save(); return r; },
     apiDelete(pin, name, id){ load(); auth(pin); const arr = st[MAP[name]]; const i = arr.findIndex(x => x.id === id); if(i>-1) arr.splice(i,1); save(); return i>-1; },
-    apiSaveSettings(pin, obj){ load(); auth(pin); obj = Object.assign({}, obj); ['qrImage','signImage','hasPin','pinHash'].forEach(k => delete obj[k]);
+    apiUploadLogo(pin, d){ load(); auth(pin); st.settings.logoImage = d; save(); return d; },
+    apiRemoveLogo(pin){ load(); auth(pin); st.settings.logoImage = ''; save(); return true; },
+    apiSaveSettings(pin, obj){ load(); auth(pin); obj = Object.assign({}, obj); ['qrImage','signImage','logoImage','hasPin','pinHash'].forEach(k => delete obj[k]);
       if('newPin' in obj){ obj.pinHash = obj.newPin || ''; delete obj.newPin; } Object.assign(st.settings, obj); save(); return pub(); },
     apiUploadQR(pin, d){ load(); auth(pin); st.settings.qrImage = d; save(); return d; },
     apiRemoveQR(pin){ load(); auth(pin); st.settings.qrImage = ''; save(); return true; },
@@ -764,16 +779,16 @@ const Supa = (() => {
     Tenants:['id','name','phone','idCard','roomId','startDate','endDate','deposit','address','emergency','status','note','createdAt','ver'],
     Bills:['id','billNo','month','roomId','roomNumber','tenantId','tenantName','rent','waterPrev','waterCurr','waterRate','waterAmt',
       'elecPrev','elecCurr','elecRate','elecAmt','extras','discount','total','status','dueDate','paidDate','paidMethod',
-      'note','createdAt','waterMode','waterFlat','billType','moveInDate','advMonths','deposit','waterPhoto','elecPhoto','ver'],
-    Expenses:['id','date','category','detail','amount','roomId','note','createdAt','ver'],
-    Repairs:['id','date','roomId','title','detail','status','cost','doneDate','createdAt','ver']
+      'note','createdAt','waterMode','waterFlat','billType','moveInDate','advMonths','deposit','waterPhoto','elecPhoto','paySlip','ver'],
+    Expenses:['id','date','category','detail','amount','roomId','note','receiptPhoto','createdAt','ver'],
+    Repairs:['id','date','roomId','title','detail','status','cost','doneDate','receiptPhoto','createdAt','ver']
   };
   const NUM = new Set(['ver','price','waterFlat','deposit','rent','waterPrev','waterCurr','waterRate','waterAmt','elecPrev','elecCurr','elecRate','elecAmt','discount','total','advMonths','amount','cost']);
   const DATE = new Set(['startDate','endDate','dueDate','paidDate','moveInDate','date','doneDate']);
   const DEF = {systemName:'ระบบจัดการห้องเช่า', ownerName:'', address:'', phone:'', bankName:'', accountName:'', accountNo:'', promptPay:'',
     qrPath:'', signPath:'', signMode:'all', waterMode:'unit', waterFlat:'100', waterRate:'18', waterMin:'0', elecRate:'8', commonFee:'0',
     dueDay:'5', invoiceNote:'กรุณาชำระเงินภายในวันที่กำหนด ขอบคุณค่ะ'};
-  const PRIVATE = ['qrImage','signImage','hasPin','pinHash','newPin','userEmail'];
+  const PRIVATE = ['qrImage','signImage','logoImage','hasPin','pinHash','newPin','userEmail'];
   let sb = null, uid = '', email = '', ownerId = '', rt = null;
   function client(){
     if(sb) return sb;
@@ -915,7 +930,8 @@ const Supa = (() => {
       for(let i = 0; i < old.length; i += 100){
         const part = old.slice(i, i + 100);
         chk(await client().storage.from('files').remove(part));
-        for(const col of ['water_photo', 'elec_photo']) chk(await client().from('bills').update({[col]:''}).in(col, part));
+        for(const [t, col] of [['bills','water_photo'], ['bills','elec_photo'], ['bills','pay_slip'], ['expenses','receipt_photo'], ['repairs','receipt_photo']])
+          chk(await client().from(t).update({[col]:''}).in(col, part));
       }
       localStorage.setItem(k, String(Date.now()));
     } catch(e){}
@@ -974,7 +990,7 @@ const Supa = (() => {
         if(PHOTO_KEEP_MONTHS) await cleanupOldPhotos(PHOTO_KEEP_MONTHS);
         const [s, rooms, tenants, bills, expenses, repairs] = await Promise.all([getSettings(), all('rooms'), all('tenants'), all('bills'), all('expenses'), all('repairs')]);
         const p = pub(s);
-        [p.qrImage, p.signImage] = await Promise.all([download(s.qrPath), download(s.signPath)]);
+        [p.qrImage, p.signImage, p.logoImage] = await Promise.all([download(s.qrPath), download(s.signPath), download(s.logoPath)]);
         return {settings:p, rooms, tenants, bills, expenses, repairs, account:null, contact:''};
       }
       // ผู้ดูแลหอ: อ่านข้อมูลของตัวเองก่อน เพื่อรู้ว่าทำงานให้หอไหน (เจ้าของหอจะไม่มีแถวนี้)
@@ -1000,7 +1016,7 @@ const Supa = (() => {
       if(reason) return {expired:true, reason, account, contact, email};
       const [s, rooms, tenants, bills, expenses, repairs] = await Promise.all([getSettings(), all('rooms'), all('tenants'), all('bills'), all('expenses'), all('repairs')]);
       const p = pub(s);
-      [p.qrImage, p.signImage] = await Promise.all([download(s.qrPath), download(s.signPath)]);
+      [p.qrImage, p.signImage, p.logoImage] = await Promise.all([download(s.qrPath), download(s.signPath), download(s.logoPath)]);
       return {settings:p, rooms, tenants, bills, expenses, repairs, account, contact};
     },
     // @admin-begin (ตัดออกจากชุดขายระบบส่วนตัว)
@@ -1028,7 +1044,9 @@ const Supa = (() => {
       return chk(await client().from(t).upsert(rows, {defaultToNull:false}).select()).map(fromRow);
     },
     async apiDelete(pin, name, id){ await need(); chk(await client().from(table(name)).delete().eq('id', id)); return true; },
-    async apiSaveSettings(pin, obj){ await need(); obj = Object.assign({}, obj); delete obj.qrPath; delete obj.signPath; return pub(await putSettings(obj)); },
+    async apiSaveSettings(pin, obj){ await need(); obj = Object.assign({}, obj); delete obj.qrPath; delete obj.signPath; delete obj.logoPath; return pub(await putSettings(obj)); },
+    apiUploadLogo(pin, d){ return setImage('logoPath', 'logo', d); },
+    apiRemoveLogo(){ return clearImage('logoPath'); },
     apiUploadQR(pin, d){ return setImage('qrPath', 'payment-qr', d); },
     apiRemoveQR(){ return clearImage('qrPath'); },
     apiUploadSign(pin, d){ return setImage('signPath', 'signature', d); },
@@ -1101,7 +1119,7 @@ async function saveRec(sheet, obj){
   const r = await call('Save', sheet, obj); upsertLocal(sheet, r); return r;
 }
 async function delRec(sheet, id){ await call('Delete', sheet, id); DB[KEY[sheet]] = DB[KEY[sheet]].filter(x => x.id !== id); }
-async function saveSettings(obj){ const s = await call('SaveSettings', obj); s.qrImage = DB.settings.qrImage; s.signImage = DB.settings.signImage; DB.settings = s; applyBrand(); syncAccountUI(); return s; }
+async function saveSettings(obj){ const s = await call('SaveSettings', obj); s.qrImage = DB.settings.qrImage; s.signImage = DB.settings.signImage; s.logoImage = DB.settings.logoImage; DB.settings = s; applyBrand(); syncAccountUI(); return s; }
 
 /* =========================================================
    UI SHELL
@@ -1154,8 +1172,49 @@ function toggleNavSec(btn){
   btn.setAttribute('aria-expanded', !shut);
   NAV_CLOSED = NAV_CLOSED.filter(s => s !== sec); if(shut) NAV_CLOSED.push(sec);
 }
+/* ---------- รูปโปรไฟล์ที่พัก (เจ้าของหอตั้งได้คนเดียว) ---------- */
+const LOGO_ON = !IS_GAS;
+const HOUSE_SVG = '<svg class="i" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>';
+const canEditLogo = () => LOGO_ON && !ME.staff;
+function logoHTML(src){ return src ? `<img src="${src}" alt="รูปที่พัก">` : HOUSE_SVG; }
+function openLogo(){
+  if(!canEditLogo()) return;
+  const has = !!S().logoImage;
+  openModal({title:'รูปโปรไฟล์ที่พัก', size:'sm',
+    body:`<div class="logo-edit"><div class="pv">${logoHTML(S().logoImage)}</div>
+      <div class="sm muted">แสดงที่มุมซ้ายบนของระบบ ทุกคนในหอเห็น (เฉพาะเจ้าของหอเปลี่ยนได้)<br>แนะนำรูปสี่เหลี่ยมจัตุรัส ระบบจะตัดให้อัตโนมัติ</div>
+      <input type="file" id="logoFile" accept="image/&#42;" class="hide" onchange="pickLogo(this)">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn btn-primary" onclick="$('#logoFile').click()">${ic('camera')}${has ? 'เปลี่ยนรูป' : 'เลือกรูป'}</button>
+      ${has ? `<button class="btn btn-danger" onclick="removeLogo()">${ic('trash')}ลบรูป</button>` : ''}</div></div>`,
+    foot:`<button class="btn" onclick="closeModal()">ปิด</button>`});
+}
+// ตัดเป็นสี่เหลี่ยมจัตุรัส 320px (PNG ใช้ PNG เพื่อเก็บพื้นใส)
+function squareImage(file, size){
+  return new Promise((res, rej) => { const fr = new FileReader(); fr.onerror = rej;
+    fr.onload = () => { const img = new Image(); img.onerror = rej;
+      img.onload = () => { const m = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = Math.min(size, m);
+        const x = c.getContext('2d'), png = file.type === 'image/png';
+        if(!png){ x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); }
+        x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, c.width, c.height);
+        res(png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', .85)); };
+      img.src = fr.result; };
+    fr.readAsDataURL(file); });
+}
+async function pickLogo(input){
+  const f = input.files && input.files[0]; if(!f) return;
+  if(!/^image\//.test(f.type)) return toast('กรุณาเลือกไฟล์รูปภาพ', 'bad');
+  try { const d = await squareImage(f, 320); await call('UploadLogo', d); DB.settings.logoImage = d; applyBrand(); toast('เปลี่ยนรูปที่พักแล้ว'); closeModal(); }
+  catch(e){ if(e && e.message && !/LOCKED/.test(e.message)) toast('อัปโหลดรูปไม่สำเร็จ', 'bad'); }
+}
+async function removeLogo(){
+  if(!await confirmBox('ลบรูปโปรไฟล์ที่พัก? (กลับไปใช้ไอคอนบ้าน)', {danger:true, yes:'ลบรูป'})) return;
+  try { await call('RemoveLogo'); DB.settings.logoImage = ''; applyBrand(); toast('ลบรูปแล้ว'); } catch(e){}
+}
 function applyBrand(){
   const name = S().systemName || 'ระบบจัดการห้องเช่า';
+  $('#brandLogo').innerHTML = logoHTML(LOGO_ON ? S().logoImage : '');
+  $('#brandLogo').title = canEditLogo() ? 'เปลี่ยนรูปโปรไฟล์ที่พัก' : '';
+  document.body.classList.toggle('can-logo', canEditLogo());
   $('#brandName').textContent = name; document.title = name;
   if(IS_GAS){ try { google.script.host.setTitle && google.script.host.setTitle(name); } catch(e){} }
 }
@@ -1293,7 +1352,7 @@ VIEWS.bills = () => {
     return `<div class="room-card st-${roomStatus(r)}">
       <div class="top"><div class="room-no">${esc(r.number)}</div><span class="badge ${bs.cls}">${bs.label}</span></div>
       <div class="tn">${ic('users','style="width:15px;height:15px;color:var(--muted)"')}${esc(b ? b.tenantName : t ? t.name : '-')}</div>
-      ${b ? `<div class="bill-amt">${baht(b.total)}</div><div class="meta">${b.waterMode==='flat'?'น้ำเหมาจ่าย':'น้ำ '+fmt(n(b.waterCurr)-n(b.waterPrev))+' หน่วย'} · ไฟ ${fmt(n(b.elecCurr)-n(b.elecPrev))} หน่วย${b.waterPhoto || b.elecPhoto ? ` <span title="มีรูปมิเตอร์" style="vertical-align:-3px">${ic('camera','style="width:15px;height:15px"')}</span>` : ''}</div>${STAFF.length && b.createdBy ? `<div class="by-line">✓ ${esc(personName(b.createdBy))}${b.status === 'paid' && b.updatedBy ? ' · รับเงิน: ' + esc(personName(b.updatedBy)) : ''}</div>` : ''}
+      ${b ? `<div class="bill-amt">${baht(b.total)}</div><div class="meta">${b.waterMode==='flat'?'น้ำเหมาจ่าย':'น้ำ '+fmt(n(b.waterCurr)-n(b.waterPrev))+' หน่วย'} · ไฟ ${fmt(n(b.elecCurr)-n(b.elecPrev))} หน่วย${b.waterPhoto || b.elecPhoto ? ` <span title="มีรูปมิเตอร์" style="vertical-align:-3px">${ic('camera','style="width:15px;height:15px"')}</span>` : ''}</div>${STAFF_ON && b.createdBy ? `<div class="by-line">ออกบิล: ${esc(personName(b.createdBy))}${b.status === 'paid' && b.updatedBy ? ' · รับเงิน: ' + esc(personName(b.updatedBy)) : ''}</div>` : ''}
         <div class="acts"><button class="btn btn-sm" onclick="openInvoice('${b.id}')">${ic('eye')}ดูบิล</button>
           ${b.status!=='paid'?`<button class="btn btn-sm btn-ok" onclick="openPay('${b.id}')">${ic('check')}รับชำระ</button>`:''}
           <button class="btn-icon" title="แก้ไข" onclick="openBillForm('${r.id}','${m}','${b.id}')">${ic('edit')}</button></div>`
@@ -1404,8 +1463,29 @@ async function saveBill(){
 // PH = สถานะรูปในฟอร์มที่เปิดอยู่: {water:{orig, pending, removed}, elec:{...}}
 let PH = {water:{}, elec:{}};
 const PHOTO_CACHE = {};
-const PH_LABEL = {water:'มิเตอร์น้ำ', elec:'มิเตอร์ไฟ'};
+const PH_LABEL = {water:'มิเตอร์น้ำ', elec:'มิเตอร์ไฟ', slip:'หลักฐานการรับเงิน', receipt:'หลักฐานการจ่ายเงิน'};
 function initPhotos(b){ PH = {water:{orig:(b && b.waterPhoto) || ''}, elec:{orig:(b && b.elecPhoto) || ''}}; }
+// หลักฐานการเงิน (สลิป/ใบเสร็จ): ยังไม่รองรับในแพ็กเกจ Google Sheet
+const PROOF_ON = !IS_GAS;
+function initProof(k, v){ PH[k] = {orig: v || ''}; }
+const proofField = k => PROOF_ON ? `<div class="field full"><span>${PH_LABEL[k]} (ไม่บังคับ · สลิปโอน/ใบเสร็จ)</span>${photoBox(k)}</div>` : '';
+// ปุ่มดูหลักฐานในรายการ
+const proofBtn = (v, label) => v ? `<button type="button" class="btn-icon" title="${esc(label)}" onclick="event.stopPropagation();showProof('${esc(v)}')">${ic('camera')}</button>` : '';
+async function showProof(v){ const src = await getPhoto(v); if(src) viewPhoto(src); else toast('ไม่พบรูป (อาจถูกลบตามระยะเวลาเก็บรูป)', 'bad'); }
+// ลบไฟล์หลักฐานเมื่อไม่มีรายการไหนใช้แล้ว (ค่าซ่อมกับรายจ่ายอาจใช้รูปเดียวกัน)
+// อัปโหลดหลักฐานใหม่ (ไม่ลบรูปเดิมทันที เพราะรายการอื่นอาจใช้ร่วม) คืน {v: ค่าที่จะเก็บ, old: รูปเดิมที่อาจต้องลบหลังบันทึก}
+async function commitProof(k, name){
+  if(!PROOF_ON || !PH[k]) return {v: undefined, old: ''};
+  const p = PH[k], old = p.orig || '';
+  if(p.pending){ const id = await call('UploadPhoto', p.pending, name + '-' + k, ''); PHOTO_CACHE[id] = Promise.resolve(p.pending); return {v: id, old}; }
+  if(p.removed) return {v: '', old};
+  return {v: old, old: ''};
+}
+function dropProofIfUnused(v){
+  if(!v || String(v).startsWith('data:')) return;
+  const used = DB.bills.some(b => b.paySlip === v) || DB.expenses.some(e => e.receiptPhoto === v) || DB.repairs.some(r => r.receiptPhoto === v);
+  if(!used) api('DeletePhoto', v).catch(()=>{});
+}
 function getPhoto(v){
   if(!v) return Promise.resolve('');
   if(String(v).startsWith('data:')) return Promise.resolve(v);
@@ -1542,18 +1622,45 @@ function openMoveInPicker(){
 function openPay(id){
   const b = DB.bills.find(x => x.id === id);
   if(b && b.status === 'paid'){ const who = personName(b.updatedBy); return toast('บิลนี้รับเงินแล้ว' + (who ? ' โดย ' + who + ' ' + timeAgo(b.updatedAt) : ''), 'bad'); }
+  initProof('slip', b.paySlip);
   openModal({title:'รับชำระเงิน · ห้อง ' + b.roomNumber, size:'sm',
     body:`<div class="bill-info"><div><div class="k">${billLabel(b)}</div><div class="v">${esc(b.tenantName)}</div></div><div><div class="k">ยอดชำระ</div><div class="v" style="font-size:20px">${baht(b.total)}</div></div></div>
       <form id="payForm" onsubmit="return false" class="form-grid">
         ${field('วันที่ชำระ', `<input type="date" name="paidDate" value="${todayStr()}">`)}
         ${field('ช่องทาง', `<select name="paidMethod">${opts(PAY_METHODS, 'โอนเงิน')}</select>`)}
+        ${proofField('slip')}
       </form>`,
     foot:`<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn btn-ok" id="payBtn" onclick="confirmPay('${id}')">${ic('check')}ยืนยันรับเงิน</button>`});
+  redrawPhoto('slip');
 }
 async function confirmPay(id){
   const f = formObj($('#payForm')); $('#payBtn').disabled = true;
-  try { await saveRec('Bills', {id, status:'paid', paidDate:f.paidDate, paidMethod:f.paidMethod}); toast('บันทึกการรับชำระแล้ว'); closeModal(); render(); }
+  const b = DB.bills.find(x => x.id === id) || {};
+  try {
+    const pr = await commitProof('slip', b.billNo || 'bill');
+    const rec = {id, status:'paid', paidDate:f.paidDate, paidMethod:f.paidMethod};
+    if(pr.v !== undefined) rec.paySlip = pr.v;
+    await saveRec('Bills', rec); if(pr.old && pr.old !== pr.v) dropProofIfUnused(pr.old);
+    toast('บันทึกการรับชำระแล้ว'); closeModal(); render(); }
   catch(e){ $('#payBtn').disabled = false; }
+}
+// แนบ/เปลี่ยนหลักฐานการรับเงิน ของบิลที่รับเงินแล้ว
+function openSlip(id){
+  const b = DB.bills.find(x => x.id === id); if(!b) return;
+  initProof('slip', b.paySlip);
+  openModal({title:'หลักฐานการรับเงิน · ห้อง ' + b.roomNumber, size:'sm',
+    body:`<div class="bill-info"><div><div class="k">${billLabel(b)}</div><div class="v">${esc(b.tenantName)}</div></div><div><div class="k">รับเงินแล้ว</div><div class="v" style="font-size:20px">${baht(b.total)}</div></div></div>${proofField('slip')}`,
+    foot:`<button class="btn" onclick="closeModal();openInvoice('${id}')">ยกเลิก</button><button class="btn btn-primary" id="slipBtn" onclick="saveSlip('${id}')">${ic('check')}บันทึก</button>`});
+  redrawPhoto('slip');
+}
+async function saveSlip(id){
+  $('#slipBtn').disabled = true;
+  try {
+    const b = DB.bills.find(x => x.id === id) || {};
+    const pr = await commitProof('slip', b.billNo || 'bill');
+    if(pr.v !== (b.paySlip || '')){ await saveRec('Bills', {id, paySlip: pr.v}); if(pr.old && pr.old !== pr.v) dropProofIfUnused(pr.old); }
+    toast('บันทึกหลักฐานแล้ว'); closeModal(); render(); openInvoice(id);
+  } catch(e){ $('#slipBtn').disabled = false; }
 }
 async function unpay(id){
   if(!await confirmBox('ยกเลิกสถานะ "ชำระแล้ว" ของบิลนี้?')) return;
@@ -1564,6 +1671,7 @@ async function deleteBill(id){
   const b = DB.bills.find(x => x.id === id) || {};
   try { await delRec('Bills', id);
     [b.waterPhoto, b.elecPhoto].filter(v => v && !String(v).startsWith('data:')).forEach(v => api('DeletePhoto', v).catch(()=>{}));
+    dropProofIfUnused(b.paySlip);
     toast('ลบบิลแล้ว'); closeModal(); render(); } catch(e){}
 }
 
@@ -1642,7 +1750,12 @@ function openInvoice(id){
   const paid = b.status === 'paid';
   setTimeout(() => { fitInvoice(); hydratePhotos($('#invoice')).then(fitInvoice); }, 0);
   const mi = isMI(b);
-  openModal({title:(paid?'ใบเสร็จ':mi?'ใบแจ้งค่าแรกเข้า':'ใบแจ้งค่าเช่า') + ' (A4) · ห้อง ' + b.roomNumber, size:'xl', body: (byLine(b) ? `<div style="margin:-6px 0 10px">${byLine(b)}</div>` : '') + `<div class="inv-stage" id="invStage"><div class="inv-scale" id="invScale">${invoiceHTML(b)}</div></div>`,
+  // หลักฐานการรับเงิน: แสดงในหน้าต่างนี้เท่านั้น (ไม่พิมพ์ลงใบเสร็จ)
+  const slip = paid && PROOF_ON ? `<div class="proof-bar">${b.paySlip
+      ? `<img data-photo="${esc(b.paySlip)}" ${String(b.paySlip).startsWith('data:') ? `src="${b.paySlip}"` : ''} alt="หลักฐานการรับเงิน" onclick="viewPhoto(this.src)"><div class="grow"><b>หลักฐานการรับเงิน</b><div class="sm muted">กดที่รูปเพื่อดูขนาดเต็ม</div></div><button class="btn btn-sm" onclick="openSlip('${id}')">${ic('edit')}เปลี่ยน</button>`
+      : `<div class="grow"><b>ยังไม่มีหลักฐานการรับเงิน</b><div class="sm muted">แนบสลิปโอนหรือรูปใบเสร็จไว้ดูย้อนหลังได้</div></div><button class="btn btn-sm" onclick="openSlip('${id}')">${ic('camera')}แนบหลักฐาน</button>`}</div>` : '';
+  if(slip) setTimeout(() => hydratePhotos($('.proof-bar')), 0);
+  openModal({title:(paid?'ใบเสร็จ':mi?'ใบแจ้งค่าแรกเข้า':'ใบแจ้งค่าเช่า') + ' (A4) · ห้อง ' + b.roomNumber, size:'xl', body: (byLine(b) ? `<div style="margin:-6px 0 10px">${byLine(b)}</div>` : '') + slip + `<div class="inv-stage" id="invStage"><div class="inv-scale" id="invScale">${invoiceHTML(b)}</div></div>`,
     foot:`<button class="btn btn-danger btn-sm" onclick="deleteBill('${id}')">${ic('trash')}ลบ</button>
       <button class="btn btn-sm" onclick="closeModal();${mi ? `openMoveInForm('${b.tenantId}','${id}')` : `openBillForm('${b.roomId}','${b.month}','${id}')`}">${ic('edit')}แก้ไข</button>
       <div style="flex:1"></div>
@@ -1699,7 +1812,7 @@ function renderRoomList(){
     return `<div class="room-card st-${st}">
       <div class="top"><div><div class="room-no">${esc(r.number)}</div><div class="meta">${esc(r.type||'-')}${r.floor?' · ชั้น '+esc(r.floor):''}</div></div><span class="badge ${ROOM_ST[st].cls}">${ROOM_ST[st].label}</span></div>
       <div class="price">${baht(r.price)} <span class="meta">/ เดือน${roomWater(r).mode==='flat'?' · น้ำเหมาจ่าย '+baht(roomWater(r).flat):''}</span></div>
-      <div class="tn">${t ? ic('users','style="width:15px;height:15px;color:var(--muted)"') + esc(t.name) : `<span class="meta">${esc(r.note||'—')}</span>`}</div>
+      <div class="tn">${t ? ic('users','style="width:15px;height:15px;color:var(--muted)"') + esc(t.name) : `<span class="meta">${esc(r.note||'—')}</span>`}</div>${byLine(r)}
       <div class="acts">
         ${t ? `<button class="btn btn-sm" onclick="openTenantForm('${t.id}')">ผู้เช่า</button>` : st==='vacant'||st==='reserved' ? `<button class="btn btn-sm btn-soft" onclick="openTenantForm(null,'${r.id}')">${ic('plus')}ผู้เช่า</button>` : ''}
         <button class="btn-icon" title="แก้ไข" onclick="openRoomForm('${r.id}')">${ic('edit')}</button>
@@ -1789,7 +1902,7 @@ function renderTenantList(){
       <div class="main"><div class="t">${esc(t.name)} ${unpaid.length?`<span class="badge b-bad">ค้าง ${baht(sum(unpaid,'total'))}</span>`:''}</div>
         <div class="s">${t.phone?`<a href="tel:${esc(t.phone.replace(/[^0-9+]/g,''))}">${esc(t.phone)}</a> · `:''}${r?'ห้อง '+esc(r.number):'-'} · เข้าพัก ${dateTH(t.startDate)}${t.endDate?' – '+dateTH(t.endDate):''}
         ${t.status!=='moved' && d!==null && d<=45 ? ` <span class="badge ${d<0?'b-bad':'b-warn'}">${d<0?'สัญญาหมดแล้ว':'สัญญาเหลือ '+d+' วัน'}</span>` : ''}</div>
-        ${n(t.deposit)?`<div class="s">เงินประกัน ${baht(t.deposit)}</div>`:''}</div>
+        ${n(t.deposit)?`<div class="s">เงินประกัน ${baht(t.deposit)}</div>`:''}${byLine(t)}</div>
       <div class="acts">
         ${(() => { const mb = moveInBillOf(t.id); return mb ? `<button class="btn btn-sm" onclick="openInvoice('${mb.id}')">${ic('door')}บิลแรกเข้า</button>`
           : t.status !== 'moved' ? `<button class="btn btn-sm btn-soft" onclick="openMoveInForm('${t.id}')">${ic('plus')}บิลแรกเข้า</button>` : ''; })()}
@@ -1877,7 +1990,7 @@ function tenantBills(id){
 }
 function billRow(b){ const bs = billState(b); return `<div class="row" style="cursor:pointer" onclick="openInvoice('${b.id}')">
   <div class="avatar">${esc(b.roomNumber)}</div>
-  <div class="main"><div class="t">${billLabel(b)}${isMI(b)?' <span class="badge b-info">แรกเข้า</span>':''}</div><div class="s">${esc(b.tenantName)} · ${b.status==='paid'?'ชำระ '+dateTH(b.paidDate):'ครบกำหนด '+dateTH(b.dueDate)}</div></div>
+  <div class="main"><div class="t">${billLabel(b)}${isMI(b)?' <span class="badge b-info">แรกเข้า</span>':''}</div><div class="s">${esc(b.tenantName)} · ${b.status==='paid'?'ชำระ '+dateTH(b.paidDate):'ครบกำหนด '+dateTH(b.dueDate)}</div>${byLine(b)}</div>
   <div style="text-align:right"><div class="amt">${baht(b.total)}</div><span class="badge ${bs.cls}">${bs.label}</span></div></div>`; }
 
 /* ---------- รายงานสรุปยอด ---------- */
@@ -1991,13 +2104,14 @@ VIEWS.expenses = () => {
     <button class="btn btn-primary" onclick="openExpForm()">${ic('plus')}บันทึกรายจ่าย</button></div>
   <div class="card" style="padding:8px 18px">${list.length ? `<div class="list">${list.map(e => `<div class="row">
     <div class="avatar">${ic('coins','style="width:18px;height:18px"')}</div>
-    <div class="main"><div class="t">${esc(e.detail||e.category)}</div><div class="s">${dateTH(e.date)} · ${esc(e.category)}${e.roomId?' · '+roomLabel(e.roomId):''}</div></div>
+    <div class="main"><div class="t">${esc(e.detail||e.category)}</div><div class="s">${dateTH(e.date)} · ${esc(e.category)}${e.roomId?' · '+roomLabel(e.roomId):''}</div>${byLine(e)}</div>
     <div class="amt">${baht(e.amount)}</div>
-    <div class="acts"><button class="btn-icon" onclick="openExpForm('${e.id}')">${ic('edit')}</button><button class="btn-icon" onclick="deleteExp('${e.id}')">${ic('trash')}</button></div></div>`).join('')}</div>`
+    <div class="acts">${proofBtn(e.receiptPhoto, 'ดูหลักฐานการจ่ายเงิน')}<button class="btn-icon" onclick="openExpForm('${e.id}')">${ic('edit')}</button><button class="btn-icon" onclick="deleteExp('${e.id}')">${ic('trash')}</button></div></div>`).join('')}</div>`
     : emptyBox('coins','ยังไม่มีรายจ่าย', `<button class="btn btn-primary" onclick="openExpForm()">${ic('plus')}บันทึกรายจ่าย</button>`)}</div>`;
 };
 function openExpForm(id){
   const e = id ? DB.expenses.find(x => x.id === id) : {date:todayStr(), category:EXP_CATS[0], detail:'', amount:'', roomId:'', note:''};
+  initProof('receipt', e.receiptPhoto);
   openModal({title: id ? 'แก้ไขรายจ่าย' : 'บันทึกรายจ่าย',
     body:`<form id="expForm" class="form-grid" onsubmit="return false">
       ${field('วันที่', `<input type="date" name="date" value="${esc(e.date)}">`)}
@@ -2005,15 +2119,23 @@ function openExpForm(id){
       ${field('รายละเอียด', txtIn('detail', e.detail, 'placeholder="เช่น ซ่อมปั๊มน้ำ"'), 'full')}
       ${field('จำนวนเงิน (บาท) <span class="req">*</span>', numIn('amount', e.amount))}
       ${field('เกี่ยวกับห้อง', `<select name="roomId"><option value="">— ส่วนกลาง —</option>${sortRooms(DB.rooms).map(r=>`<option value="${r.id}" ${r.id===e.roomId?'selected':''}>ห้อง ${esc(r.number)}</option>`).join('')}</select>`)}
+      ${proofField('receipt')}
     </form>`,
     foot:`<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn btn-primary" id="expSave" onclick="saveExp('${id||''}')">${ic('check')}บันทึก</button>`});
+  redrawPhoto('receipt');
 }
 async function saveExp(id){
   const o = formObj($('#expForm')); if(!n(o.amount)) return toast('กรุณากรอกจำนวนเงิน', 'bad');
   if(id) o.id = id; $('#expSave').disabled = true;
-  try { await saveRec('Expenses', o); toast('บันทึกรายจ่ายแล้ว'); closeModal(); render(); } catch(e){ $('#expSave').disabled = false; }
+  try {
+    const pr = await commitProof('receipt', 'exp-' + Date.now().toString(36));
+    if(pr.v !== undefined) o.receiptPhoto = pr.v;
+    await saveRec('Expenses', o); if(pr.old && pr.old !== pr.v) dropProofIfUnused(pr.old);
+    toast('บันทึกรายจ่ายแล้ว'); closeModal(); render(); } catch(e){ $('#expSave').disabled = false; }
 }
-async function deleteExp(id){ if(!await confirmBox('ลบรายการรายจ่ายนี้?', {danger:true, yes:'ลบ'})) return; try { await delRec('Expenses', id); toast('ลบแล้ว'); render(); } catch(e){} }
+async function deleteExp(id){ if(!await confirmBox('ลบรายการรายจ่ายนี้?', {danger:true, yes:'ลบ'})) return;
+  const e = DB.expenses.find(x => x.id === id) || {};
+  try { await delRec('Expenses', id); dropProofIfUnused(e.receiptPhoto); toast('ลบแล้ว'); render(); } catch(e){} }
 
 /* ---------- แจ้งซ่อม ---------- */
 let repTab = 'open';
@@ -2025,12 +2147,13 @@ VIEWS.repairs = () => {
   <div class="card" style="padding:8px 18px">${list.length ? `<div class="list">${list.map(r => { const s = REP_ST[r.status] || REP_ST.pending; return `<div class="row">
     <div class="avatar">${esc((roomById(r.roomId)||{}).number || ic('tool','style="width:18px;height:18px"'))}</div>
     <div class="main"><div class="t">${esc(r.title)} <span class="badge ${s.cls}">${s.label}</span></div><div class="s">แจ้ง ${dateTH(r.date)}${r.doneDate?' · เสร็จ '+dateTH(r.doneDate):''}${n(r.cost)?' · ค่าใช้จ่าย '+baht(r.cost):''}</div>${r.detail?`<div class="s">${esc(r.detail)}</div>`:''}${byLine(r)}</div>
-    <div class="acts">${r.status!=='done'?`<button class="btn btn-sm btn-ok" onclick="openRepForm('${r.id}',true)">${ic('check')}เสร็จแล้ว</button>`:''}<button class="btn-icon" onclick="openRepForm('${r.id}')">${ic('edit')}</button><button class="btn-icon" onclick="deleteRep('${r.id}')">${ic('trash')}</button></div></div>`; }).join('')}</div>`
+    <div class="acts">${r.status!=='done'?`<button class="btn btn-sm btn-ok" onclick="openRepForm('${r.id}',true)">${ic('check')}เสร็จแล้ว</button>`:''}${proofBtn(r.receiptPhoto, 'ดูหลักฐานการจ่ายเงิน')}<button class="btn-icon" onclick="openRepForm('${r.id}')">${ic('edit')}</button><button class="btn-icon" onclick="deleteRep('${r.id}')">${ic('trash')}</button></div></div>`; }).join('')}</div>`
     : emptyBox('tool', repTab==='open' ? 'ไม่มีงานซ่อมค้าง' : 'ยังไม่มีงานที่เสร็จ')}</div>`;
 };
 function openRepForm(id, finish){
   const r = id ? Object.assign({}, DB.repairs.find(x => x.id === id)) : {date:todayStr(), roomId:'', title:'', detail:'', status:'pending', cost:'', doneDate:''};
   if(finish){ r.status = 'done'; r.doneDate = r.doneDate || todayStr(); }
+  initProof('receipt', r.receiptPhoto);
   openModal({title: finish ? 'ปิดงานซ่อม' : id ? 'แก้ไขงานซ่อม' : 'แจ้งซ่อมใหม่',
     body:`<form id="repForm" class="form-grid" onsubmit="return false">
       ${field('เรื่อง <span class="req">*</span>', txtIn('title', r.title, 'placeholder="เช่น แอร์ไม่เย็น"'), 'full')}
@@ -2041,8 +2164,10 @@ function openRepForm(id, finish){
       ${field('วันที่เสร็จ', `<input type="date" name="doneDate" value="${esc(r.doneDate)}">`)}
       ${field('ค่าใช้จ่าย (บาท)', numIn('cost', r.cost))}
       ${!(id && n(r.cost)) && ME.canExp ? `<label class="field" style="display:flex;align-items:center;gap:8px;margin-top:24px"><input type="checkbox" name="toExpense" style="width:18px;min-height:18px" ${finish?'checked':''}> <span style="margin:0">บันทึกเป็นรายจ่ายด้วย</span></label>` : ''}
+      ${proofField('receipt')}
     </form>`,
     foot:`<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn btn-primary" id="repSave" onclick="saveRep('${id||''}')">${ic('check')}บันทึก</button>`});
+  redrawPhoto('receipt');
 }
 async function saveRep(id){
   const o = formObj($('#repForm')); if(!o.title) return toast('กรุณากรอกเรื่องที่แจ้งซ่อม', 'bad');
@@ -2062,12 +2187,18 @@ async function saveRep(id){
   if(o.status === 'done' && !o.doneDate) o.doneDate = todayStr();
   $('#repSave').disabled = true;
   try {
+    const pr = await commitProof('receipt', 'rep-' + Date.now().toString(36));
+    if(pr.v !== undefined) o.receiptPhoto = pr.v;
     await saveRec('Repairs', o);
-    if(toExp && n(o.cost)) await saveRec('Expenses', {date:o.doneDate||todayStr(), category:'ค่าซ่อมบำรุง', detail:o.title, amount:o.cost, roomId:o.roomId});
+    // รายจ่ายที่สร้างจากงานซ่อมใช้รูปหลักฐานเดียวกัน
+    if(toExp && n(o.cost)) await saveRec('Expenses', {date:o.doneDate||todayStr(), category:'ค่าซ่อมบำรุง', detail:o.title, amount:o.cost, roomId:o.roomId, receiptPhoto:o.receiptPhoto || ''});
+    if(pr.old && pr.old !== pr.v) dropProofIfUnused(pr.old);
     toast('บันทึกแล้ว'); closeModal(); render();
   } catch(e){ $('#repSave').disabled = false; }
 }
-async function deleteRep(id){ if(!await confirmBox('ลบรายการแจ้งซ่อมนี้?', {danger:true, yes:'ลบ'})) return; try { await delRec('Repairs', id); toast('ลบแล้ว'); render(); } catch(e){} }
+async function deleteRep(id){ if(!await confirmBox('ลบรายการแจ้งซ่อมนี้?', {danger:true, yes:'ลบ'})) return;
+  const r = DB.repairs.find(x => x.id === id) || {};
+  try { await delRec('Repairs', id); dropProofIfUnused(r.receiptPhoto); toast('ลบแล้ว'); render(); } catch(e){} }
 
 /* ---------- ตั้งค่าบัญชีรับเงิน ---------- */
 VIEWS.payment = () => { const s = S(); return `<div class="grid g2" style="align-items:start">
@@ -2290,6 +2421,8 @@ function pageAllowed(id){
 }
 function applyRole(){
   document.body.classList.toggle('is-staff', !!ME.staff);
+  document.body.classList.toggle('can-logo', canEditLogo());
+  if($('#brandLogo')) $('#brandLogo').title = canEditLogo() ? 'เปลี่ยนรูปโปรไฟล์ที่พัก' : '';
   const st = PAGES.find(p => p.id === 'settings'); if(st) st.label = ME.staff ? 'บัญชีของฉัน' : 'ตั้งค่าระบบ';
   if(!pageAllowed(cur)) cur = 'dashboard';
   $('#bellBtn').classList.toggle('hide', !(STAFF_ON && ME.uid));
@@ -2297,8 +2430,8 @@ function applyRole(){
 // ชื่อคนที่บันทึก/แก้ไขรายการ
 function personName(id){
   if(!id || !STAFF_ON) return '';
-  if(id === ME.uid) return 'คุณ';
-  if(id === Supa.ownerId) return 'เจ้าของหอ';
+  if(id === Supa.ownerId) return S().ownerName ? String(S().ownerName).trim() : 'เจ้าของหอ';
+  if(id === ME.uid && ME.staff) return ME.name;
   const s = STAFF.find(x => x.id === id); return s ? s.name : 'ผู้ดูแล (ลบแล้ว)';
 }
 function timeAgo(ts){
@@ -2309,11 +2442,11 @@ function timeAgo(ts){
   if(d < 86400) return Math.floor(d / 3600) + ' ชม.ที่แล้ว';
   const t = new Date(ts); return dateTH(t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate())) + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes());
 }
-// "บันทึกโดย ... · แก้ล่าสุดโดย ..." (แสดงเมื่อหอนี้มีผู้ดูแล)
+// ชื่อคนทำรายการ (ตัวเล็ก): "บันทึกโดย ... · แก้ล่าสุด ..." ทุกรายการที่บันทึกหลังเปิดระบบผู้ดูแล
 function byLine(rec){
-  if(!STAFF_ON || !rec || !rec.createdBy || !STAFF.length) return '';
+  if(!STAFF_ON || !rec || !rec.createdBy) return '';
   const c = personName(rec.createdBy), u = personName(rec.updatedBy);
-  return `<div class="by-line">บันทึกโดย ${esc(c)}${rec.updatedBy && rec.updatedBy !== rec.createdBy || n(rec.ver) > 0 ? ` · แก้ล่าสุดโดย ${esc(u || c)} ${timeAgo(rec.updatedAt)}` : ''}</div>`;
+  return `<div class="by-line">บันทึกโดย ${esc(c)}${rec.updatedBy && rec.updatedBy !== rec.createdBy || n(rec.ver) > 0 ? ` · แก้ล่าสุด ${esc(u || c)} ${timeAgo(rec.updatedAt)}` : ''}</div>`;
 }
 
 /* ---------- ชนกับรายการของคนอื่น: แจ้งว่าใครทำไปแล้ว ---------- */
