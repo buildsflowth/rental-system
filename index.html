@@ -47,6 +47,15 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .brand-edit:hover{color:var(--brown)}
 .nav{padding:12px;overflow-y:auto;flex:1}
 .nav-sec{font-size:11px;letter-spacing:.06em;color:var(--muted);padding:14px 12px 6px;text-transform:uppercase}
+button.nav-sec{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-radius:10px;font-family:inherit;cursor:pointer;text-align:left}
+button.nav-sec:hover{background:var(--egg);color:var(--text)}
+.nav-sec .chev{margin-left:auto;width:16px;height:16px;transition:transform .25s ease}
+.nav-grp.closed .nav-sec .chev{transform:rotate(-90deg)}
+.nav-sec .cnt{margin-left:auto;display:none}.nav-grp.closed .nav-sec .cnt{display:inline-block}.nav-grp.closed .nav-sec .cnt+.chev{margin-left:0}
+.nav-sec .dot{width:7px;height:7px;border-radius:50%;background:var(--brown);display:none}.nav-grp.closed.has-active .nav-sec .dot{display:inline-block}
+.nav-body{display:grid;grid-template-rows:1fr;transition:grid-template-rows .25s ease}
+.nav-body>div{overflow:hidden;min-height:0}
+.nav-grp.closed .nav-body{grid-template-rows:0fr}
 .nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;color:var(--text);text-decoration:none;cursor:pointer;margin-bottom:2px}
 .nav a:hover{background:var(--egg)}
 .nav a.active{background:var(--beige);color:var(--brown-dd);font-weight:600}
@@ -259,6 +268,29 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
 .toast{background:var(--brown-dd);color:#fff;padding:10px 18px;border-radius:12px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);animation:pop .2s ease}
 .toast.bad{background:var(--bad)}
 @media (max-width:767px){.toast-wrap{bottom:calc(90px + env(safe-area-inset-bottom))}}
+/* ผู้ดูแลหอ: ซ่อนปุ่มที่ไม่มีสิทธิ์ (ฐานข้อมูลก็ล็อกไว้ด้วย) */
+body.is-staff [onclick^="delete"],body.is-staff [onclick^="unpay"],body.is-staff .brand-edit,body.is-staff [onclick="openRoomForm()"],body.is-staff [onclick^="openBulkRooms"],body.is-staff .owner-only{display:none!important}
+.by-line{font-size:12px;color:var(--muted);margin-top:2px}
+/* แจ้งเตือนในแอป */
+.bell{position:relative}
+.bell .bell-cnt{position:absolute;top:2px;right:2px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--bad);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.bell.ring svg{animation:ring .9s ease}
+@keyframes ring{0%,100%{transform:rotate(0)}15%{transform:rotate(14deg)}30%{transform:rotate(-12deg)}45%{transform:rotate(9deg)}60%{transform:rotate(-6deg)}75%{transform:rotate(3deg)}}
+.ntf-wrap{position:fixed;top:calc(14px + env(safe-area-inset-top));right:16px;z-index:250;display:flex;flex-direction:column;gap:10px;width:min(360px,calc(100vw - 32px));pointer-events:none}
+@media (max-width:767px){.ntf-wrap{left:50%;right:auto;transform:translateX(-50%)}}
+.ntf{pointer-events:auto;display:flex;gap:12px;align-items:flex-start;background:#fff;color:var(--text);border-radius:16px;padding:12px 14px;box-shadow:0 12px 32px rgba(60,40,20,.22);border-left:4px solid var(--brown);cursor:pointer;animation:ntfIn .28s ease;transition:opacity .4s,transform .4s}
+.ntf.out{opacity:0;transform:translateY(-10px)}
+.ntf.k-pay{border-left-color:var(--ok)}.ntf.k-repair{border-left-color:var(--warn)}.ntf.k-security,.ntf.k-account{border-left-color:var(--bad)}.ntf.k-tenant{border-left-color:var(--info)}
+.ntf .ni{flex:0 0 34px;height:34px;border-radius:10px;background:var(--egg);display:flex;align-items:center;justify-content:center;font-size:18px}
+.ntf .nt{font-weight:600;font-size:14px;line-height:1.35}.ntf .nb{font-size:13px;color:var(--muted);margin-top:2px;line-height:1.4}
+.ntf .nx{margin-left:auto;background:none;border:0;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:0 0 0 6px}
+.ntf-more{pointer-events:auto;align-self:center;background:var(--brown-dd);color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+@keyframes ntfIn{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+.ntf-list .row{cursor:pointer;align-items:flex-start}.ntf-list .row.unread{background:var(--egg);border-radius:12px;padding-left:8px;padding-right:8px}
+.ntf-list .ni{flex:0 0 36px;height:36px;border-radius:10px;background:var(--egg);display:flex;align-items:center;justify-content:center;font-size:18px}
+.ntf-list .row.unread .ni{background:#fff}
+.staff-row .main .s b{color:var(--text);font-weight:600}
+.switch-line{display:flex;align-items:center;gap:10px;padding:8px 0;cursor:pointer}.switch-line input{width:18px;min-height:18px}
 .loadbar{position:fixed;top:0;left:0;right:0;height:3px;z-index:300;overflow:hidden;display:none}
 .loadbar.show{display:block}
 .loadbar::after{content:"";position:absolute;height:100%;width:40%;background:var(--brown);animation:lb 1s infinite ease-in-out}
@@ -435,6 +467,7 @@ img.ph-missing{opacity:.3}
   <header class="topbar">
     <button class="btn-icon hamb" onclick="openDrawer()" aria-label="เมนู"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     <h1 id="pageTitle">ภาพรวม</h1>
+    <button class="btn-icon bell hide" id="bellBtn" onclick="openNotifs()" title="แจ้งเตือน" aria-label="แจ้งเตือน"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="bell-cnt hide" id="bellCnt"></span></button>
     <button class="btn-icon" onclick="reload()" title="โหลดข้อมูลใหม่" aria-label="โหลดข้อมูลใหม่"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3.9L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.9 3.9L20 15"/><path d="M20 20v-5h-5"/></svg></button>
   </header>
   <div id="demoBanner" class="demo-banner hide"><div style="flex:1;min-width:200px"><b>เวอร์ชันทดลองใช้</b> — ข้อมูลทั้งหมดเป็นตัวอย่าง ลองกดเพิ่ม แก้ไข ออกบิลได้ทุกเมนู (ข้อมูลเก็บในเครื่องของคุณเท่านั้น)</div><button class="btn btn-sm" onclick="resetDemo()">เริ่มข้อมูลตัวอย่างใหม่</button></div>
@@ -469,6 +502,7 @@ img.ph-missing{opacity:.3}
 </div>
 <div class="lightbox" id="lightbox" onclick="closePhoto()"><img id="lightboxImg" alt="รูปมิเตอร์"><button class="btn-icon" aria-label="ปิด"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <div class="toast-wrap" id="toasts"></div>
+<div class="ntf-wrap" id="ntfs" aria-live="polite"></div>
 
 <script>
 /* =========================================================
@@ -526,6 +560,7 @@ const TH_MS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม
 const monthTH = m => { if(!m) return '-'; const [y,mo] = String(m).split('-').map(Number); return mo ? TH_M[mo-1]+' '+(y+543) : m; };
 const monthShortTH = m => { if(!m) return '-'; const [y,mo] = String(m).split('-').map(Number); return mo ? TH_MS[mo-1]+' '+String(y+543).slice(-2) : m; };
 const dateTH = d => { if(!d) return '-'; const [y,m,dd] = String(d).slice(0,10).split('-').map(Number); return m ? dd+' '+TH_MS[m-1]+' '+(y+543) : d; };
+const addDays2 = (d, k) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + k); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
 const daysUntil = d => Math.round((new Date(d+'T00:00:00') - new Date(todayStr()+'T00:00:00'))/864e5);
 const sum = (arr, f) => arr.reduce((s,x) => s + n(typeof f==='function' ? f(x) : x[f]), 0);
 const initials = s => String(s||'?').trim().slice(0,1);
@@ -566,6 +601,11 @@ const VENDOR = {name:'Buildsflowth', line:'@287yhkhu', url:'https://line.me/R/ti
 const DEMO = !IS_GAS && /[?&]demo(=|&|$)/.test(location.search);   // ?demo = ทดลองใช้ (ข้อมูลตัวอย่างในเครื่อง ไม่ต้องล็อกอิน)
 const IS_SUPA = !IS_GAS && !DEMO && !!(SUPA_CFG && SUPA_CFG.url && SUPA_CFG.key);
 const LIVE = IS_GAS || IS_SUPA;                           // ใช้งานจริง (ไม่ใช่โหมดทดลอง)
+// ผู้ดูแลหอพัก + แจ้งเตือนในแอป: เฉพาะแพ็กเกจ A (สมาชิกออนไลน์)
+const STAFF_ON = IS_SUPA && !SELF_HOST;
+const MAX_STAFF = 2;
+let ME = {staff:false, uid:'', ownerId:'', name:'', canExp:true, canRep:true};   // ผู้ใช้ที่เข้าระบบอยู่
+let STAFF = [];                                                                       // ผู้ดูแลทั้งหมดของหอนี้ (ใช้แสดงชื่อ "บันทึกโดย")
 const HOSTED = !!window.DEMO_HOSTED;   // เว็บเดโมออนไลน์: ไม่มีการพิมพ์/ดาวน์โหลดไฟล์
 // จำนวนห้องสูงสุดต่อบัญชี: A สมาชิกออนไลน์ 20 · B Google Sheet 50 · C ระบบส่วนตัว 100 (ฐานข้อมูลก็ล็อกไว้ด้วย)
 const ROOM_LIMIT = IS_GAS ? 50 : SELF_HOST ? 100 : 20;
@@ -589,7 +629,8 @@ async function call(fn, ...args){
   try { return await api(fn, ...args); }
   catch(e){
     const msg = (e && e.message) || String(e);
-    if(msg.indexOf('LOCKED') > -1) showLock(); else toast('เกิดข้อผิดพลาด: ' + msg, 'bad');
+    if(e && e.code && CLASH_MSG[e.code]) showClash(e);
+    else if(msg.indexOf('LOCKED') > -1) showLock(); else toast('เกิดข้อผิดพลาด: ' + msg, 'bad');
     throw e;
   } finally { busy(false); }
 }
@@ -719,29 +760,33 @@ const Supa = (() => {
   if(!IS_SUPA) return null;
   const TBL = {Rooms:'rooms', Tenants:'tenants', Bills:'bills', Expenses:'expenses', Repairs:'repairs'};
   const FIELDS = {
-    Rooms:['id','number','floor','type','price','status','note','createdAt','waterMode','waterFlat'],
-    Tenants:['id','name','phone','idCard','roomId','startDate','endDate','deposit','address','emergency','status','note','createdAt'],
+    Rooms:['id','number','floor','type','price','status','note','createdAt','waterMode','waterFlat','ver'],
+    Tenants:['id','name','phone','idCard','roomId','startDate','endDate','deposit','address','emergency','status','note','createdAt','ver'],
     Bills:['id','billNo','month','roomId','roomNumber','tenantId','tenantName','rent','waterPrev','waterCurr','waterRate','waterAmt',
       'elecPrev','elecCurr','elecRate','elecAmt','extras','discount','total','status','dueDate','paidDate','paidMethod',
-      'note','createdAt','waterMode','waterFlat','billType','moveInDate','advMonths','deposit','waterPhoto','elecPhoto'],
-    Expenses:['id','date','category','detail','amount','roomId','note','createdAt'],
-    Repairs:['id','date','roomId','title','detail','status','cost','doneDate','createdAt']
+      'note','createdAt','waterMode','waterFlat','billType','moveInDate','advMonths','deposit','waterPhoto','elecPhoto','ver'],
+    Expenses:['id','date','category','detail','amount','roomId','note','createdAt','ver'],
+    Repairs:['id','date','roomId','title','detail','status','cost','doneDate','createdAt','ver']
   };
-  const NUM = new Set(['price','waterFlat','deposit','rent','waterPrev','waterCurr','waterRate','waterAmt','elecPrev','elecCurr','elecRate','elecAmt','discount','total','advMonths','amount','cost']);
+  const NUM = new Set(['ver','price','waterFlat','deposit','rent','waterPrev','waterCurr','waterRate','waterAmt','elecPrev','elecCurr','elecRate','elecAmt','discount','total','advMonths','amount','cost']);
   const DATE = new Set(['startDate','endDate','dueDate','paidDate','moveInDate','date','doneDate']);
   const DEF = {systemName:'ระบบจัดการห้องเช่า', ownerName:'', address:'', phone:'', bankName:'', accountName:'', accountNo:'', promptPay:'',
     qrPath:'', signPath:'', signMode:'all', waterMode:'unit', waterFlat:'100', waterRate:'18', waterMin:'0', elecRate:'8', commonFee:'0',
     dueDay:'5', invoiceNote:'กรุณาชำระเงินภายในวันที่กำหนด ขอบคุณค่ะ'};
   const PRIVATE = ['qrImage','signImage','hasPin','pinHash','newPin','userEmail'];
-  let sb = null, uid = '', email = '';
+  let sb = null, uid = '', email = '', ownerId = '', rt = null;
   function client(){
     if(sb) return sb;
     if(!window.supabase || !window.supabase.createClient) throw new Error('โหลดไลบรารี Supabase ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
     sb = window.supabase.createClient(SUPA_CFG.url, SUPA_CFG.key, {auth:{persistSession:true, autoRefreshToken:true}});
     sb.auth.onAuthStateChange((ev, s) => {
-      uid = s ? s.user.id : ''; email = s ? s.user.email : '';
+      const nu = s ? s.user.id : '';
+      if(nu !== uid) ownerId = nu;   // เปลี่ยนผู้ใช้: owner จริงอ่านใหม่ตอนโหลดข้อมูล
+      uid = nu; email = s ? s.user.email : '';
       if(ev === 'SIGNED_OUT'){
+        stopLive();
         DB = {settings:{}, rooms:[], tenants:[], bills:[], expenses:[], repairs:[]};
+        ME = {staff:false, uid:'', ownerId:'', name:'', canExp:true, canRep:true}; STAFF = []; applyRole(); NT.reset();
         Object.assign(AD, {users:[], me:'', config:{}, q:'', tab:'all', loaded:false});
         syncAccountUI(); $('#view').innerHTML = ''; showLock();
       }
@@ -754,10 +799,27 @@ const Supa = (() => {
   function chk(r){
     if(r.error){
       const m = r.error.message || String(r.error);
+      // ชนกับรายการของคนอื่น (กันบันทึกซ้ำ / กันแก้ทับ): ส่งรหัสให้หน้าจอแจ้งว่าใครทำไปแล้ว
+      const clash = m.match(/(CONFLICT|ALREADY_PAID)\|([^|]*)\|(.*)/);
+      if(clash){ const e = new Error(clash[1]); e.code = clash[1]; e.by = clash[2]; e.at = clash[3]; throw e; }
+      if(/bills_month_uniq/.test(m)){ const e = new Error('DUP_BILL'); e.code = 'DUP_BILL'; throw e; }
+      if(/bills_movein_uniq/.test(m)){ const e = new Error('DUP_MOVEIN'); e.code = 'DUP_MOVEIN'; throw e; }
+      if(ME.staff && /row-level security/i.test(m)){ const e = new Error('NOPERM'); e.code = 'NOPERM'; throw e; }
       if(r.error.status === 401 || /JWT|not authenticated|row-level security/i.test(m)) throw new Error('LOCKED');
       throw new Error(m);
     }
     return r.data;
+  }
+  function stopLive(){ if(rt && sb){ try { sb.removeChannel(rt); } catch(e){} } rt = null; }
+  async function invokeFn(name, body){
+    const {data, error} = await client().functions.invoke(name, {body});
+    if(error){
+      let m = error.message || String(error), extra = {};
+      try { const j = await error.context.json(); if(j && j.error){ m = j.error; extra = j; } } catch(e){}
+      const e = new Error(m); Object.assign(e, extra); throw e;
+    }
+    if(data && data.error) throw new Error(data.error);
+    return data;
   }
   function toRow(name, o){
     const r = {};
@@ -766,6 +828,7 @@ const Supa = (() => {
       let v = o[k];
       if(k === 'createdAt'){ if(v) r.created_at = v; return; }
       if(NUM.has(k)){ v = (v === '' || v == null) ? null : Number(String(v).replace(/,/g, '')); if(v !== null && !isFinite(v)) v = null; }
+      if(k === 'ver' && v === null) return;   // ไม่รู้เวอร์ชัน = ไม่ตรวจการแก้ทับ
       else if(DATE.has(k)){ v = String(v || '').slice(0, 10); if(!/^\d{4}-\d{2}-\d{2}$/.test(v)) v = null; }
       else if(k === 'extras'){ v = parseExtras(v); }
       else v = v == null ? '' : String(v);
@@ -778,6 +841,7 @@ const Supa = (() => {
     Object.keys(row).forEach(k => {
       if(k === 'owner_id') return;
       const v = row[k];
+      if(k === 'ver'){ o.ver = v == null ? 0 : Number(v); return; }
       o[camel(k)] = v == null ? '' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
     });
     return o;
@@ -797,11 +861,11 @@ const Supa = (() => {
   async function putSettings(patch){
     const data = Object.assign(await getSettings(), patch);
     PRIVATE.forEach(k => delete data[k]);
-    chk(await client().from('settings').upsert({owner_id:uid, data, updated_at:new Date().toISOString()}));
+    chk(await client().from('settings').upsert({owner_id:ownerId || uid, data, updated_at:new Date().toISOString()}));
     return data;
   }
   const pub = s => Object.assign({}, s, {hasPin:false, userEmail:email});
-  const own = p => !!p && String(p).indexOf(uid + '/') === 0;
+  const own = p => !!p && String(p).indexOf((ownerId || uid) + '/') === 0;
   function toBlob(d){
     const m = String(d || '').match(/^data:([\w.+-]+\/[\w.+-]+);base64,(.+)$/);
     if(!m) throw new Error('ไฟล์รูปไม่ถูกต้อง');
@@ -811,7 +875,7 @@ const Supa = (() => {
   }
   const extOf = t => t === 'image/png' ? 'png' : t === 'image/webp' ? 'webp' : 'jpg';
   async function upload(prefix, d){
-    const b = toBlob(d), path = uid + '/' + prefix + '-' + newId() + '.' + extOf(b.type);
+    const b = toBlob(d), path = (ownerId || uid) + '/' + prefix + '-' + newId() + '.' + extOf(b.type);
     chk(await client().storage.from('files').upload(path, b, {contentType:b.type, upsert:false}));
     return path;
   }
@@ -857,6 +921,49 @@ const Supa = (() => {
   return {
     get email(){ return email; },
     async signIn(mail, pass){ const r = await client().auth.signInWithPassword({email:mail, password:pass}); if(r.error) throw r.error; await session(); return true; },
+    get uid(){ return uid; },
+    get ownerId(){ return ownerId || uid; },
+    // ผู้ดูแลหอ: ตรวจเบอร์โทร/ชื่อผู้ใช้ + PIN ที่เซิร์ฟเวอร์ แล้วเข้าระบบด้วยบัญชีภายในที่ได้กลับมา
+    async staffLogin(login, pin){
+      const d = await invokeFn('staff-login', {login, pin});
+      const r = await client().auth.signInWithPassword({email:d.email, password:d.password});
+      if(r.error) throw r.error;
+      await session(); return true;
+    },
+    staffAdmin(action, data){ return invokeFn('staff-admin', Object.assign({action}, data || {})); },
+    // ---------- แจ้งเตือน ----------
+    async notifs(){
+      const since = new Date(Date.now() - 30 * 864e5).toISOString();
+      const [l, s] = await Promise.all([
+        client().from('notifications').select('*').gte('updated_at', since).order('updated_at', {ascending:false}).limit(150),
+        client().from('notif_seen').select('seen_at').maybeSingle()
+      ]);
+      if(l.error) return {list:[], seenAt:''};
+      return {list:l.data || [], seenAt:(s.data && s.data.seen_at) || ''};
+    },
+    async markSeen(){ const at = new Date().toISOString(); await client().from('notif_seen').upsert({user_id:uid, seen_at:at}); return at; },
+    // ---------- อัปเดตหน้าจอสด ----------
+    live(onRow, onNotif){
+      stopLive();
+      const ch = client().channel('house-' + (ownerId || uid) + '-' + Date.now());
+      const f = 'owner_id=eq.' + (ownerId || uid);
+      Object.entries(TBL).forEach(([sheet, t]) => ch.on('postgres_changes', {event:'*', schema:'public', table:t, filter:f}, p => {
+        if(p.eventType === 'DELETE') onRow(sheet, null, p.old && p.old.id);
+        else onRow(sheet, fromRow(p.new));
+      }));
+      ch.on('postgres_changes', {event:'*', schema:'public', table:'notifications', filter:f}, p => { if(p.new && p.new.id) onNotif(p.new); });
+      ch.subscribe();
+      rt = ch;
+    },
+    stopLive,
+    // ---------- Push notification ----------
+    async pushKey(){ const d = await invokeFn('push-send', {action:'key'}); return d.key; },
+    async savePush(sub, prefs){
+      const j = sub.toJSON();
+      chk(await client().from('push_subs').upsert({endpoint:j.endpoint, user_id:uid, p256dh:j.keys.p256dh, auth:j.keys.auth,
+        sound:prefs.sound !== false, quiet_start:prefs.quiet ? prefs.qs : null, quiet_end:prefs.quiet ? prefs.qe : null, ua:navigator.userAgent.slice(0, 200)}));
+    },
+    async removePush(endpoint){ await client().from('push_subs').delete().eq('endpoint', endpoint); },
     async signOut(){ await client().auth.signOut(); uid = ''; email = ''; },
     async changePassword(pass){ chk(await client().auth.updateUser({password:pass})); return true; },
     async apiGetAll(){
@@ -868,6 +975,18 @@ const Supa = (() => {
         [p.qrImage, p.signImage] = await Promise.all([download(s.qrPath), download(s.signPath)]);
         return {settings:p, rooms, tenants, bills, expenses, repairs, account:null, contact:''};
       }
+      // ผู้ดูแลหอ: อ่านข้อมูลของตัวเองก่อน เพื่อรู้ว่าทำงานให้หอไหน (เจ้าของหอจะไม่มีแถวนี้)
+      const stRes = await client().from('staff').select('*');
+      const staffRows = stRes.error ? [] : (stRes.data || []);
+      const mine = staffRows.find(s => s.user_id === uid);
+      if(stRes.error === null && !mine && staffRows.length === 0 && /@staff\.invalid$/.test(email)){
+        return {expired:true, reason:'staff-off', account:null, contact:'', email:''};   // ผู้ดูแลที่ถูกระงับ/ลบ
+      }
+      ownerId = mine ? mine.owner_id : uid;
+      ME = {staff:!!mine, uid, ownerId, name: mine ? mine.display_name : 'เจ้าของหอ', canExp: mine ? !!mine.can_expenses : true, canRep: mine ? !!mine.can_reports : true,
+        login: mine ? (mine.phone || mine.username || '') : email};
+      STAFF = staffRows.map(s => ({id:s.user_id, name:s.display_name, phone:s.phone || '', username:s.username || '', active:s.active,
+        canExp:s.can_expenses, canRep:s.can_reports, lockedUntil:s.locked_until || ''}));
       const [prof, cfg] = await Promise.all([
         client().from('profiles').select('*').maybeSingle(),
         client().from('app_config').select('key,value')
@@ -973,7 +1092,12 @@ function calcBill(b, s){
 }
 function defaultDue(m){ const d = Math.min(28, Math.max(1, n(S().dueDay) || 5)); return addMonth(m, 1) + '-' + pad(d); }
 function upsertLocal(sheet, rec){ const arr = DB[KEY[sheet]]; const i = arr.findIndex(x => x.id === rec.id); if(i > -1) arr[i] = rec; else arr.push(rec); }
-async function saveRec(sheet, obj){ const r = await call('Save', sheet, obj); upsertLocal(sheet, r); return r; }
+async function saveRec(sheet, obj){
+  // แนบเลขเวอร์ชันที่เห็นอยู่: ถ้ามีคนแก้รายการนี้ไปก่อน ฐานข้อมูลจะไม่ยอมให้ทับ
+  if(IS_SUPA && obj.id && !('ver' in obj)){ const ex = DB[KEY[sheet]].find(x => x.id === obj.id); if(ex && typeof ex.ver === 'number') obj = Object.assign({}, obj, {ver:ex.ver}); }
+  CLASH_CTX = {sheet, obj};
+  const r = await call('Save', sheet, obj); upsertLocal(sheet, r); return r;
+}
 async function delRec(sheet, id){ await call('Delete', sheet, id); DB[KEY[sheet]] = DB[KEY[sheet]].filter(x => x.id !== id); }
 async function saveSettings(obj){ const s = await call('SaveSettings', obj); s.qrImage = DB.settings.qrImage; s.signImage = DB.settings.signImage; DB.settings = s; applyBrand(); syncAccountUI(); return s; }
 
@@ -998,21 +1122,42 @@ function renderNav(){
   const unpaid = DB.bills.filter(b => b.status !== 'paid').length;
   const rep = DB.repairs.filter(r => r.status !== 'done').length;
   const badge = id => id==='bills' && unpaid ? `<span class="cnt">${unpaid}</span>` : id==='repairs' && rep ? `<span class="cnt">${rep}</span>` : '';
-  $('#nav').innerHTML = PAGES.map(p => (p.sec ? `<div class="nav-sec">${p.sec}</div>` : '') +
-    `<a class="${cur===p.id?'active':''}" onclick="go('${p.id}')">${ic(p.icon)}<span>${p.label}</span>${badge(p.id)}</a>`).join('') +
+  // จัดกลุ่มเมนูตามหัวข้อ (หลัก/รายงาน/ตั้งค่า) กดหัวข้อเพื่อพับ/กาง (จำไว้ในเครื่อง)
+  const groups = [];
+  PAGES.forEach(p => { if(p.sec || !groups.length) groups.push({sec: p.sec || '', items: []}); if(pageAllowed(p.id)) groups[groups.length-1].items.push(p); });
+  const closed = navClosed();
+  const chev = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+  $('#nav').innerHTML = groups.filter(g => g.items.length).map(g => {
+    const act = g.items.some(p => p.id === cur);
+    const sum = g.items.reduce((n, p) => n + (p.id==='bills' ? unpaid : p.id==='repairs' ? rep : 0), 0);
+    return `<div class="nav-grp${closed.includes(g.sec) ? ' closed' : ''}${act ? ' has-active' : ''}" data-sec="${g.sec}">` +
+      `<button type="button" class="nav-sec" onclick="toggleNavSec(this)" aria-expanded="${!closed.includes(g.sec)}">${g.sec}<i class="dot"></i>${sum ? `<span class="cnt">${sum}</span>` : ''}${chev}</button>` +
+      `<div class="nav-body"><div>` + g.items.map(p =>
+        `<a class="${cur===p.id?'active':''}" onclick="go('${p.id}')">${ic(p.icon)}<span>${p.label}</span>${badge(p.id)}</a>`).join('') +
+      `</div></div></div>`; }).join('') +
     (window.PWA ? `<a class="pwa-install" onclick="closeDrawer();PWA.install()">${ic('download')}<span>ติดตั้งแอปลงเครื่อง</span></a>` : '');
   $('#bottomNav').innerHTML = BOTTOM.map(id => { const p = PAGES.find(x => x.id === id);
     return `<a class="${cur===id?'active':''}" onclick="go('${id}')">${ic(p.icon)}<span>${p.label.replace('จัดการ','').replace('ข้อมูล','')}</span></a>`; }).join('') +
     `<a class="${BOTTOM.includes(cur)?'':'active'}" onclick="openDrawer()">${ic('menu')}<span>เมนูอื่น</span></a>`;
   $('#sideFoot').innerHTML = IS_GAS ? 'เชื่อมต่อ Google Sheet แล้ว' : IS_SUPA ? 'เชื่อมต่อ Supabase แล้ว' : 'โหมดทดลอง (Local)';
 }
+// หมวดที่ผู้ใช้กดพับ: จำไว้เฉพาะระหว่างใช้งาน เข้าสู่ระบบใหม่/เปิดแอปใหม่ = กางทุกหมวด
+let NAV_CLOSED = [];
+function navClosed(){ return NAV_CLOSED; }
+function toggleNavSec(btn){
+  const g = btn.closest('.nav-grp'), sec = g.dataset.sec;
+  const shut = g.classList.toggle('closed');
+  btn.setAttribute('aria-expanded', !shut);
+  NAV_CLOSED = NAV_CLOSED.filter(s => s !== sec); if(shut) NAV_CLOSED.push(sec);
+}
 function applyBrand(){
   const name = S().systemName || 'ระบบจัดการห้องเช่า';
   $('#brandName').textContent = name; document.title = name;
   if(IS_GAS){ try { google.script.host.setTitle && google.script.host.setTitle(name); } catch(e){} }
 }
-function go(page){ cur = page; closeDrawer(); render(); window.scrollTo(0,0); try { localStorage.setItem('rent_page', page); } catch(e){} }
+function go(page){ cur = pageAllowed(page) ? page : 'dashboard'; closeDrawer(); render(); window.scrollTo(0,0); try { localStorage.setItem('rent_page', page); } catch(e){} }
 function render(){
+  if(!pageAllowed(cur)) cur = 'dashboard';
   renderNav();
   const p = PAGES.find(x => x.id === cur) || PAGES[0];
   $('#pageTitle').textContent = p.label;
@@ -1031,7 +1176,7 @@ function openModal({title, body, foot='', size=''}){
   $('#modalBody').scrollTop = 0;
   document.body.style.overflow = 'hidden';
 }
-function closeModal(){ $('#modal').classList.remove('show'); document.body.style.overflow = ''; }
+function closeModal(){ $('#modal').classList.remove('show'); document.body.style.overflow = ''; if(typeof LIVE_DIRTY !== 'undefined' && LIVE_DIRTY) setTimeout(flushLive, 50); }
 function confirmBox(msg, {title='ยืนยัน', yes='ยืนยัน', danger=false}={}){
   return new Promise(res => {
     $('#cfTitle').textContent = title; $('#cfBody').innerHTML = msg;
@@ -1144,7 +1289,7 @@ VIEWS.bills = () => {
     return `<div class="room-card st-${roomStatus(r)}">
       <div class="top"><div class="room-no">${esc(r.number)}</div><span class="badge ${bs.cls}">${bs.label}</span></div>
       <div class="tn">${ic('users','style="width:15px;height:15px;color:var(--muted)"')}${esc(b ? b.tenantName : t ? t.name : '-')}</div>
-      ${b ? `<div class="bill-amt">${baht(b.total)}</div><div class="meta">${b.waterMode==='flat'?'น้ำเหมาจ่าย':'น้ำ '+fmt(n(b.waterCurr)-n(b.waterPrev))+' หน่วย'} · ไฟ ${fmt(n(b.elecCurr)-n(b.elecPrev))} หน่วย${b.waterPhoto || b.elecPhoto ? ` <span title="มีรูปมิเตอร์" style="vertical-align:-3px">${ic('camera','style="width:15px;height:15px"')}</span>` : ''}</div>
+      ${b ? `<div class="bill-amt">${baht(b.total)}</div><div class="meta">${b.waterMode==='flat'?'น้ำเหมาจ่าย':'น้ำ '+fmt(n(b.waterCurr)-n(b.waterPrev))+' หน่วย'} · ไฟ ${fmt(n(b.elecCurr)-n(b.elecPrev))} หน่วย${b.waterPhoto || b.elecPhoto ? ` <span title="มีรูปมิเตอร์" style="vertical-align:-3px">${ic('camera','style="width:15px;height:15px"')}</span>` : ''}</div>${STAFF.length && b.createdBy ? `<div class="by-line">✓ ${esc(personName(b.createdBy))}${b.status === 'paid' && b.updatedBy ? ' · รับเงิน: ' + esc(personName(b.updatedBy)) : ''}</div>` : ''}
         <div class="acts"><button class="btn btn-sm" onclick="openInvoice('${b.id}')">${ic('eye')}ดูบิล</button>
           ${b.status!=='paid'?`<button class="btn btn-sm btn-ok" onclick="openPay('${b.id}')">${ic('check')}รับชำระ</button>`:''}
           <button class="btn-icon" title="แก้ไข" onclick="openBillForm('${r.id}','${m}','${b.id}')">${ic('edit')}</button></div>`
@@ -1392,6 +1537,7 @@ function openMoveInPicker(){
 
 function openPay(id){
   const b = DB.bills.find(x => x.id === id);
+  if(b && b.status === 'paid'){ const who = personName(b.updatedBy); return toast('บิลนี้รับเงินแล้ว' + (who ? ' โดย ' + who + ' ' + timeAgo(b.updatedAt) : ''), 'bad'); }
   openModal({title:'รับชำระเงิน · ห้อง ' + b.roomNumber, size:'sm',
     body:`<div class="bill-info"><div><div class="k">${billLabel(b)}</div><div class="v">${esc(b.tenantName)}</div></div><div><div class="k">ยอดชำระ</div><div class="v" style="font-size:20px">${baht(b.total)}</div></div></div>
       <form id="payForm" onsubmit="return false" class="form-grid">
@@ -1492,7 +1638,7 @@ function openInvoice(id){
   const paid = b.status === 'paid';
   setTimeout(() => { fitInvoice(); hydratePhotos($('#invoice')).then(fitInvoice); }, 0);
   const mi = isMI(b);
-  openModal({title:(paid?'ใบเสร็จ':mi?'ใบแจ้งค่าแรกเข้า':'ใบแจ้งค่าเช่า') + ' (A4) · ห้อง ' + b.roomNumber, size:'xl', body: `<div class="inv-stage" id="invStage"><div class="inv-scale" id="invScale">${invoiceHTML(b)}</div></div>`,
+  openModal({title:(paid?'ใบเสร็จ':mi?'ใบแจ้งค่าแรกเข้า':'ใบแจ้งค่าเช่า') + ' (A4) · ห้อง ' + b.roomNumber, size:'xl', body: (byLine(b) ? `<div style="margin:-6px 0 10px">${byLine(b)}</div>` : '') + `<div class="inv-stage" id="invStage"><div class="inv-scale" id="invScale">${invoiceHTML(b)}</div></div>`,
     foot:`<button class="btn btn-danger btn-sm" onclick="deleteBill('${id}')">${ic('trash')}ลบ</button>
       <button class="btn btn-sm" onclick="closeModal();${mi ? `openMoveInForm('${b.tenantId}','${id}')` : `openBillForm('${b.roomId}','${b.month}','${id}')`}">${ic('edit')}แก้ไข</button>
       <div style="flex:1"></div>
@@ -1675,6 +1821,16 @@ async function saveTenant(id){
     if(!o.roomId) return toast('กรุณาเลือกห้อง', 'bad');
     const other = tenantOf(o.roomId); if(other && other.id !== id) return toast('ห้องนี้มีผู้เช่าแล้ว', 'bad');
   }
+  // กันเพิ่มผู้เช่าซ้ำ: เบอร์โทร/เลขบัตรตรงกับผู้เช่าที่ยังเช่าอยู่
+  const dig = s => String(s || '').replace(/\D/g, '');
+  const same = DB.tenants.find(t => t.id !== id && t.status !== 'moved' &&
+    ((dig(o.phone).length >= 9 && dig(t.phone) === dig(o.phone)) || (dig(o.idCard).length >= 13 && dig(t.idCard) === dig(o.idCard))));
+  if(same){
+    const what = dig(same.idCard) === dig(o.idCard) && dig(o.idCard) ? 'เลขบัตรประชาชน' : 'เบอร์โทร';
+    const who = personName(same.createdBy);
+    if(!await confirmBox(`${what}นี้ตรงกับผู้เช่าที่กำลังเช่าอยู่: <b>${esc(same.name)}</b> (${esc(roomLabel(same.roomId))})${who ? '<br>เพิ่มโดย ' + esc(who) : ''}<div class="hint">ถ้าเป็นคนละคน (เช่น ใช้เบอร์เดียวกัน) กดยืนยันเพื่อบันทึกต่อ</div>`,
+      {title:'⚠️ อาจเป็นผู้เช่าซ้ำ', yes:'ยืนยันบันทึก'})) return;
+  }
   if(id) o.id = id; else o.status = 'active';
   $('#tSave').disabled = true;
   try {
@@ -1686,7 +1842,9 @@ async function saveTenant(id){
   } catch(e){ $('#tSave').disabled = false; }
 }
 function openMoveOut(id){
-  const t = DB.tenants.find(x => x.id === id), unpaid = DB.bills.filter(b => b.tenantId === id && b.status !== 'paid');
+  const t0 = DB.tenants.find(x => x.id === id);
+  if(t0 && t0.status === 'moved'){ const who = personName(t0.updatedBy); return toast(t0.name + ' ย้ายออกแล้ว' + (who ? ' (บันทึกโดย ' + who + ')' : ''), 'bad'); }
+  const t = t0, unpaid = DB.bills.filter(b => b.tenantId === id && b.status !== 'paid');
   openModal({title:'ย้ายออก · ' + t.name, size:'sm',
     body:`${unpaid.length?`<div class="card" style="background:var(--bad-bg);border:0;box-shadow:none;padding:12px;margin-bottom:14px;color:var(--bad)">มีบิลค้างชำระ ${unpaid.length} บิล รวม ${baht(sum(unpaid,'total'))}</div>`:''}
     <form id="moForm" class="form-grid" onsubmit="return false">
@@ -1862,7 +2020,7 @@ VIEWS.repairs = () => {
     <div class="grow"></div><button class="btn btn-primary" onclick="openRepForm()">${ic('plus')}แจ้งซ่อม</button></div>
   <div class="card" style="padding:8px 18px">${list.length ? `<div class="list">${list.map(r => { const s = REP_ST[r.status] || REP_ST.pending; return `<div class="row">
     <div class="avatar">${esc((roomById(r.roomId)||{}).number || ic('tool','style="width:18px;height:18px"'))}</div>
-    <div class="main"><div class="t">${esc(r.title)} <span class="badge ${s.cls}">${s.label}</span></div><div class="s">แจ้ง ${dateTH(r.date)}${r.doneDate?' · เสร็จ '+dateTH(r.doneDate):''}${n(r.cost)?' · ค่าใช้จ่าย '+baht(r.cost):''}</div>${r.detail?`<div class="s">${esc(r.detail)}</div>`:''}</div>
+    <div class="main"><div class="t">${esc(r.title)} <span class="badge ${s.cls}">${s.label}</span></div><div class="s">แจ้ง ${dateTH(r.date)}${r.doneDate?' · เสร็จ '+dateTH(r.doneDate):''}${n(r.cost)?' · ค่าใช้จ่าย '+baht(r.cost):''}</div>${r.detail?`<div class="s">${esc(r.detail)}</div>`:''}${byLine(r)}</div>
     <div class="acts">${r.status!=='done'?`<button class="btn btn-sm btn-ok" onclick="openRepForm('${r.id}',true)">${ic('check')}เสร็จแล้ว</button>`:''}<button class="btn-icon" onclick="openRepForm('${r.id}')">${ic('edit')}</button><button class="btn-icon" onclick="deleteRep('${r.id}')">${ic('trash')}</button></div></div>`; }).join('')}</div>`
     : emptyBox('tool', repTab==='open' ? 'ไม่มีงานซ่อมค้าง' : 'ยังไม่มีงานที่เสร็จ')}</div>`;
 };
@@ -1878,12 +2036,24 @@ function openRepForm(id, finish){
       ${field('สถานะ', `<select name="status">${opts(Object.entries(REP_ST).map(([k,v])=>[k,v.label]), r.status)}</select>`)}
       ${field('วันที่เสร็จ', `<input type="date" name="doneDate" value="${esc(r.doneDate)}">`)}
       ${field('ค่าใช้จ่าย (บาท)', numIn('cost', r.cost))}
-      ${!(id && n(r.cost)) ? `<label class="field" style="display:flex;align-items:center;gap:8px;margin-top:24px"><input type="checkbox" name="toExpense" style="width:18px;min-height:18px" ${finish?'checked':''}> <span style="margin:0">บันทึกเป็นรายจ่ายด้วย</span></label>` : ''}
+      ${!(id && n(r.cost)) && ME.canExp ? `<label class="field" style="display:flex;align-items:center;gap:8px;margin-top:24px"><input type="checkbox" name="toExpense" style="width:18px;min-height:18px" ${finish?'checked':''}> <span style="margin:0">บันทึกเป็นรายจ่ายด้วย</span></label>` : ''}
     </form>`,
     foot:`<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn btn-primary" id="repSave" onclick="saveRep('${id||''}')">${ic('check')}บันทึก</button>`});
 }
 async function saveRep(id){
   const o = formObj($('#repForm')); if(!o.title) return toast('กรุณากรอกเรื่องที่แจ้งซ่อม', 'bad');
+  // กันแจ้งซ่อมซ้ำ: ห้องเดียวกัน เรื่องคล้ายกัน ยังไม่เสร็จ ภายใน 3 วัน
+  if(!id){
+    const norm = s => String(s || '').replace(/\s+/g, '').toLowerCase();
+    const t = norm(o.title), since = addDays2(todayStr(), -3);
+    const dup = DB.repairs.find(r => r.status !== 'done' && (r.roomId || '') === (o.roomId || '') && (r.date || '') >= since
+      && (norm(r.title) === t || (t.length >= 3 && (norm(r.title).includes(t) || t.includes(norm(r.title))))));
+    if(dup){
+      const who = personName(dup.createdBy);
+      if(!await confirmBox(`มีงานนี้อยู่แล้ว: <b>${esc(dup.title)}</b> (${esc(roomLabel(dup.roomId))})<br>แจ้งเมื่อ ${dateTH(dup.date)}${who ? ' โดย ' + esc(who) : ''} · ${(REP_ST[dup.status] || REP_ST.pending).label}`,
+        {title:'⚠️ อาจแจ้งซ่อมซ้ำ', yes:'เพิ่มเป็นงานใหม่'})){ closeModal(); return openRepForm(dup.id); }
+    }
+  }
   const toExp = o.toExpense; delete o.toExpense; if(id) o.id = id;
   if(o.status === 'done' && !o.doneDate) o.doneDate = todayStr();
   $('#repSave').disabled = true;
@@ -2022,7 +2192,7 @@ async function removeSign(){ if(!await confirmBox('ลบลายเซ็น�
 async function saveSignMode(v){ try { await saveSettings({signMode:v}); toast('บันทึกแล้ว'); } catch(e){} }
 
 /* ---------- ตั้งค่าระบบ ---------- */
-VIEWS.settings = () => { const s = S(); return `<div class="stack">
+VIEWS.settings = () => { if(ME.staff) return staffAccountView(); const s = S(); return `<div class="stack">
   <div class="card"><h3>${ic('home')}ข้อมูลหอพัก / ระบบ</h3>
     <form id="setForm" class="form-grid" onsubmit="return false">
       ${field('ชื่อระบบ / ชื่อหอพัก <span class="req">*</span>', txtIn('systemName', s.systemName), 'full')}
@@ -2043,6 +2213,9 @@ VIEWS.settings = () => { const s = S(); return `<div class="stack">
     </form></div>
   <div style="display:flex;justify-content:flex-end"><button class="btn btn-primary" id="setSave" onclick="saveSystem()">${ic('check')}บันทึกการตั้งค่า</button></div>
   <div class="grid g2" style="align-items:start">
+    ${staffCard()}
+    ${STAFF_ON ? `<div class="card"><h3>🔔 แจ้งเตือน</h3><p class="sm muted" style="margin-top:0">กล่องข้อความเด้ง เสียง และแจ้งเตือนเมื่อปิดแอป เมื่อผู้ดูแลออกบิล รับเงิน ดูแลผู้เช่า หรืองานซ่อม</p>
+      <button class="btn" onclick="openNotifSettings()">${ic('settings')}ตั้งค่าแจ้งเตือน</button></div>` : ''}
     ${SELF_HOST ? `<div class="card"><h3>${ic('lock')}รหัส PIN เข้าระบบ</h3>
       <p class="sm muted" style="margin-top:0">เข้าระบบด้วย PIN 6 หลัก ระบบส่วนตัวของคุณ ไม่มีวันหมดอายุ</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="changePassword()">เปลี่ยน PIN</button><button class="btn btn-danger" onclick="logout()">ออกจากระบบ</button></div></div>` : IS_SUPA ? `<div class="card"><h3>${ic('lock')}บัญชีผู้ใช้</h3>
@@ -2101,6 +2274,373 @@ function backupJSON(){
 async function resetDemo(){ if(!await confirmBox('ล้างข้อมูลทดลองและเริ่มใหม่ด้วยข้อมูลตัวอย่าง?', {danger:true, yes:'รีเซ็ต'})) return; Mock.reset(); reload(); }
 
 /* =========================================================
+   ผู้ดูแลหอพัก (แพ็กเกจ A)
+   ========================================================= */
+const OWNER_PAGES = ['payment'];
+function pageAllowed(id){
+  if(!ME.staff) return true;
+  if(OWNER_PAGES.includes(id) || id === 'admin') return false;
+  if(id === 'reports') return ME.canRep;
+  if(id === 'expenses') return ME.canExp;
+  return true;
+}
+function applyRole(){
+  document.body.classList.toggle('is-staff', !!ME.staff);
+  const st = PAGES.find(p => p.id === 'settings'); if(st) st.label = ME.staff ? 'บัญชีของฉัน' : 'ตั้งค่าระบบ';
+  if(!pageAllowed(cur)) cur = 'dashboard';
+  $('#bellBtn').classList.toggle('hide', !(STAFF_ON && ME.uid));
+}
+// ชื่อคนที่บันทึก/แก้ไขรายการ
+function personName(id){
+  if(!id || !STAFF_ON) return '';
+  if(id === ME.uid) return 'คุณ';
+  if(id === Supa.ownerId) return 'เจ้าของหอ';
+  const s = STAFF.find(x => x.id === id); return s ? s.name : 'ผู้ดูแล (ลบแล้ว)';
+}
+function timeAgo(ts){
+  if(!ts) return '';
+  const d = (Date.now() - new Date(ts).getTime()) / 1000;
+  if(d < 60) return 'เมื่อสักครู่';
+  if(d < 3600) return Math.floor(d / 60) + ' นาทีที่แล้ว';
+  if(d < 86400) return Math.floor(d / 3600) + ' ชม.ที่แล้ว';
+  const t = new Date(ts); return dateTH(t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate())) + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes());
+}
+// "บันทึกโดย ... · แก้ล่าสุดโดย ..." (แสดงเมื่อหอนี้มีผู้ดูแล)
+function byLine(rec){
+  if(!STAFF_ON || !rec || !rec.createdBy || !STAFF.length) return '';
+  const c = personName(rec.createdBy), u = personName(rec.updatedBy);
+  return `<div class="by-line">บันทึกโดย ${esc(c)}${rec.updatedBy && rec.updatedBy !== rec.createdBy || n(rec.ver) > 0 ? ` · แก้ล่าสุดโดย ${esc(u || c)} ${timeAgo(rec.updatedAt)}` : ''}</div>`;
+}
+
+/* ---------- ชนกับรายการของคนอื่น: แจ้งว่าใครทำไปแล้ว ---------- */
+let CLASH_CTX = null;
+const CLASH_MSG = {
+  DUP_BILL: 'ห้องนี้ออกบิลเดือนนี้ไปแล้ว',
+  DUP_MOVEIN: 'ผู้เช่าคนนี้มีบิลแรกเข้าแล้ว',
+  CONFLICT: 'รายการนี้มีคนแก้ไขไปก่อนแล้ว',
+  ALREADY_PAID: 'บิลนี้บันทึกรับเงินไปแล้ว',
+  NOPERM: 'ไม่มีสิทธิ์ทำรายการนี้ (เฉพาะเจ้าของหอ)'
+};
+async function showClash(e){
+  if(e.code === 'NOPERM') return toast(CLASH_MSG.NOPERM, 'bad');
+  const ctx = CLASH_CTX || {}; CLASH_CTX = null;
+  closeModal();
+  try { await load(true); } catch(x){}
+  let rec = null;
+  const o = ctx.obj || {};
+  if(e.code === 'DUP_BILL') rec = billOf(o.roomId, o.month);
+  else if(e.code === 'DUP_MOVEIN') rec = moveInBillOf(o.tenantId);
+  else if(o.id && ctx.sheet) rec = DB[KEY[ctx.sheet]].find(x => x.id === o.id);
+  const who = rec ? personName(e.code.startsWith('DUP') ? rec.createdBy : rec.updatedBy) : personName(e.by);
+  const when = rec ? (e.code.startsWith('DUP') ? rec.createdAt : rec.updatedAt) : e.at;
+  const isBill = rec && ctx.sheet === 'Bills';
+  openModal({title:'⚠️ ' + CLASH_MSG[e.code], size:'sm',
+    body:`<p style="margin-top:0">${rec && rec.roomNumber ? `<b>ห้อง ${esc(rec.roomNumber)}</b> ${isBill ? billLabel(rec) : ''}<br>` : ''}
+      ${who ? `ทำโดย <b>${esc(who)}</b>${when ? ' ' + timeAgo(when) : ''}` : ''}</p>
+      <p class="hint" style="margin-bottom:0">ระบบโหลดข้อมูลล่าสุดให้แล้ว ${e.code === 'CONFLICT' ? 'ตรวจดูอีกครั้งก่อนแก้ไข' : 'ไม่ได้บันทึกซ้ำ'}</p>`,
+    foot:`<button class="btn" onclick="closeModal()">ปิด</button>${isBill ? `<button class="btn btn-primary" onclick="openInvoice('${rec.id}')">${ic('eye')}ดูบิลนั้น</button>` : ''}`});
+}
+
+/* ---------- เจ้าของหอจัดการผู้ดูแล ---------- */
+function staffCard(){
+  if(!STAFF_ON || ME.staff) return '';
+  const rows = STAFF.map(s => { const locked = s.lockedUntil && new Date(s.lockedUntil) > new Date();
+    return `<div class="row staff-row">
+      <div class="avatar">${initials(s.name)}</div>
+      <div class="main"><div class="t">${esc(s.name)} ${!s.active ? '<span class="badge b-bad">ระงับ</span>' : locked ? '<span class="badge b-warn">พักชั่วคราว (PIN ผิด)</span>' : '<span class="badge b-ok">ใช้งาน</span>'}</div>
+        <div class="s">${[s.phone && 'เบอร์ <b>' + esc(s.phone) + '</b>', s.username && 'ชื่อผู้ใช้ <b>' + esc(s.username) + '</b>'].filter(Boolean).join(' · ')}</div>
+        <div class="s">${['ดูรายงานยอดเงิน', 'บันทึกรายจ่าย'].filter((x, i) => i ? s.canExp : s.canRep).join(' · ') || 'สิทธิ์พื้นฐาน'}</div></div>
+      <div class="acts"><button class="btn btn-sm" onclick="openStaffPin('${s.id}')">${ic('lock')}รีเซ็ต PIN</button><button class="btn-icon" title="แก้ไข" onclick="openStaffForm('${s.id}')">${ic('edit')}</button></div></div>`; }).join('');
+  return `<div class="card" style="grid-column:1/-1"><h3>${ic('users')}ผู้ดูแลหอพัก (${STAFF.length}/${MAX_STAFF})</h3>
+    <p class="sm muted" style="margin-top:0">ให้ผู้ดูแลช่วยจดมิเตอร์ ออกบิล รับเงิน ดูแลผู้เช่าและงานซ่อม โดยไม่ต้องบอกรหัสของคุณ · เข้าระบบด้วยเบอร์โทรหรือชื่อผู้ใช้ + PIN 6 หลัก · ผู้ดูแลลบข้อมูลและแก้การตั้งค่าไม่ได้</p>
+    ${rows ? `<div class="list">${rows}</div>` : ''}
+    ${STAFF.length < MAX_STAFF ? `<button class="btn btn-primary" style="margin-top:10px" onclick="openStaffForm()">${ic('plus')}เพิ่มผู้ดูแล</button>` : `<p class="hint" style="margin-bottom:0">ครบ ${MAX_STAFF} คนแล้ว ลบคนเดิมก่อนถ้าต้องการเพิ่มคนใหม่</p>`}</div>`;
+}
+function setStaffList(list){
+  STAFF = (list || []).map(s => ({id:s.user_id, name:s.display_name, phone:s.phone || '', username:s.username || '', active:s.active,
+    canExp:s.can_expenses, canRep:s.can_reports, lockedUntil:s.locked_until || ''}));
+}
+const cleanUser = v => String(v || '').trim().toLowerCase().split('@')[0].replace(/\s+/g, '_').replace(/[^a-z0-9._-]/g, '').slice(0, 20);
+function staffUserHint(el){
+  const v = el.value, box = $('#stUserHint');
+  if(!box) return;
+  const sug = cleanUser(v);
+  if(v && (/@/.test(v) || /[^a-zA-Z0-9._-]/.test(v.trim()) || /[A-Z]/.test(v))){
+    box.innerHTML = `⚠️ ${/@/.test(v) ? 'ชื่อผู้ใช้ใส่ @ ไม่ได้ (ผู้ดูแลไม่ต้องใช้อีเมล)' : /[ก-๙]/.test(v) ? 'ใช้ภาษาอังกฤษหรือตัวเลขเท่านั้น' : 'ใช้ได้เฉพาะ a-z 0-9 . _ -'}
+      ${sug.length >= 4 ? ` <button type="button" class="btn btn-sm" onclick="$('#stForm').username.value='${sug}';staffUserHint($('#stForm').username)">ใช้ <b>${sug}</b></button>` : ''}`;
+    box.style.color = 'var(--bad)';
+  } else { box.innerHTML = 'a-z 0-9 . _ - ยาว 4-20 ตัว เช่น somchai'; box.style.color = ''; }
+}
+function openStaffForm(id){
+  const s = id ? STAFF.find(x => x.id === id) : {name:'', phone:'', username:'', canExp:false, canRep:false, active:true};
+  openModal({title: id ? 'แก้ไขผู้ดูแล' : 'เพิ่มผู้ดูแลหอพัก', size:'sm',
+    body:`<form id="stForm" class="form-grid" onsubmit="return false">
+      ${field('ชื่อเรียก <span class="req">*</span>', txtIn('name', s.name, 'placeholder="เช่น พี่สมชาย" maxlength="60"'), 'full')}
+      ${field('เบอร์โทรผู้ดูแล', txtIn('phone', s.phone, 'type="tel" inputmode="tel" placeholder="08x-xxx-xxxx"'), 'full')}
+      ${field('หรือ ชื่อผู้ใช้', txtIn('username', s.username, 'autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="เช่น somchai" oninput="staffUserHint(this)"') + '<div class="hint" id="stUserHint">a-z 0-9 . _ - ยาว 4-20 ตัว เช่น somchai</div>', 'full')}
+      <p class="hint full" style="margin:-4px 0 0">ใส่อย่างน้อย 1 อย่าง ผู้ดูแลใช้เบอร์หรือชื่อผู้ใช้นี้เข้าระบบ</p>
+      ${id ? '' : field('PIN 6 หลัก <span class="req">*</span>', '<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="ตัวเลข 6 หลัก">', 'full')}
+      <div class="full"><div class="sm" style="font-weight:600;margin-bottom:2px">สิทธิ์เพิ่มเติม</div>
+        <label class="switch-line"><input type="checkbox" name="canRep" ${s.canRep ? 'checked' : ''}>ดูรายงานสรุปยอดเงิน</label>
+        <label class="switch-line"><input type="checkbox" name="canExp" ${s.canExp ? 'checked' : ''}>บันทึกรายจ่าย</label>
+        <div class="hint">ทุกคนทำได้: จดมิเตอร์ ออกบิล รับเงิน ผู้เช่า แจ้งซ่อม · ทำไม่ได้: ลบข้อมูล ตั้งค่าบัญชีรับเงิน ตั้งค่าระบบ</div></div>
+      ${id ? `<label class="switch-line full"><input type="checkbox" name="active" ${s.active ? 'checked' : ''}>เปิดใช้งาน (ปิด = ระงับการเข้าระบบทันที)</label>` : ''}
+    </form>`,
+    foot:`${id ? `<button class="btn btn-danger btn-sm" onclick="deleteStaffAcc('${id}')">${ic('trash')}ลบผู้ดูแล</button><div style="flex:1"></div>` : ''}<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn btn-primary" id="stSave" onclick="saveStaff('${id||''}')">${ic('check')}บันทึก</button>`});
+  addEyes($('#stForm'));
+}
+async function staffCall(btn, action, data){
+  if(btn) btn.disabled = true; busy(true);
+  try { const r = await Supa.staffAdmin(action, data); if(r && r.staff) setStaffList(r.staff); return r; }
+  catch(e){ toast(e.message || String(e), 'bad'); throw e; }
+  finally { busy(false); if(btn) btn.disabled = false; }
+}
+async function saveStaff(id){
+  const f = $('#stForm'), o = {displayName:f.name.value.trim(), phone:f.phone.value.trim(), username:f.username.value.trim().toLowerCase(),
+    canRep:f.canRep.checked, canExp:f.canExp.checked};
+  if(!o.displayName) return toast('กรุณาใส่ชื่อเรียกผู้ดูแล', 'bad');
+  if(!o.phone && !o.username) return toast('กรุณาใส่เบอร์โทรหรือชื่อผู้ใช้อย่างน้อย 1 อย่าง', 'bad');
+  if(o.username && o.username.includes('@')) return toast('ชื่อผู้ใช้ใส่ @ ไม่ได้', 'bad');
+  if(id){ o.userId = id; o.active = f.active.checked; }
+  else {
+    o.pin = f.pin.value.trim();
+    if(!/^\d{6}$/.test(o.pin)) return toast('PIN ต้องเป็นตัวเลข 6 หลัก', 'bad');
+  }
+  try {
+    await staffCall($('#stSave'), id ? 'update' : 'create', o);
+    closeModal(); render();
+    if(!id) showStaffCred(o.displayName, o.phone || o.username, o.pin);
+    else toast('บันทึกแล้ว');
+  } catch(e){}
+}
+function staffCredText(name, login, pin){
+  const url = location.origin + location.pathname;
+  return `ข้อมูลเข้าระบบผู้ดูแลหอ (${S().systemName || 'ระบบจัดการห้องเช่า'})\nสำหรับ: ${name}\nลิงก์: ${url}\nเบอร์โทร/ชื่อผู้ใช้: ${login}\nPIN: ${pin}\n\nติดตั้งเป็นแอปบนมือถือได้ เพื่อรับแจ้งเตือน`;
+}
+function showStaffCred(name, login, pin){
+  const t = staffCredText(name, login, pin);
+  openModal({title:'เพิ่มผู้ดูแลแล้ว', size:'sm',
+    body:`<p style="margin-top:0">ส่งข้อมูลนี้ให้ <b>${esc(name)}</b> ทาง LINE ได้เลย</p><pre style="white-space:pre-wrap;background:var(--egg);padding:12px;border-radius:12px;font:inherit;font-size:14px;margin:0">${esc(t)}</pre>
+      <p class="hint" style="margin-bottom:0">ปิดหน้าต่างนี้แล้วจะดู PIN ไม่ได้อีก (ถ้าลืม ให้รีเซ็ต PIN ใหม่)</p>`,
+    foot:`<button class="btn" onclick="closeModal()">ปิด</button><button class="btn btn-primary" onclick="copyText(${esc(JSON.stringify(t))})">${ic('share')}คัดลอกข้อความ</button>`});
+}
+function openStaffPin(id){
+  const s = STAFF.find(x => x.id === id);
+  openModal({title:'รีเซ็ต PIN · ' + s.name, size:'sm',
+    body:`<form id="spForm" class="form-grid" onsubmit="return false">${field('PIN ใหม่ 6 หลัก', '<input name="p1" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">', 'full')}${field('ยืนยัน PIN', '<input name="p2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">', 'full')}</form>
+      <p class="hint" style="margin-bottom:0">ปลดการพักชั่วคราว (ใส่ PIN ผิด) ให้ด้วย</p>`,
+    foot:`<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn btn-primary" id="spSave" onclick="saveStaffPin('${id}')">${ic('check')}บันทึก PIN</button>`});
+  addEyes($('#spForm'));
+}
+async function saveStaffPin(id){
+  const f = $('#spForm'), p = f.p1.value.trim();
+  if(!/^\d{6}$/.test(p)) return toast('PIN ต้องเป็นตัวเลข 6 หลัก', 'bad');
+  if(p !== f.p2.value.trim()) return toast('PIN ไม่ตรงกัน', 'bad');
+  try { await staffCall($('#spSave'), 'pin', {userId:id, pin:p}); const s = STAFF.find(x => x.id === id);
+    closeModal(); render(); showStaffCred(s.name, s.phone || s.username, p); } catch(e){}
+}
+async function deleteStaffAcc(id){
+  const s = STAFF.find(x => x.id === id);
+  if(!await confirmBox(`ลบผู้ดูแล <b>${esc(s.name)}</b>?<div class="hint">ผู้ดูแลจะเข้าระบบไม่ได้ทันที ข้อมูลที่เคยบันทึกไว้ยังอยู่ครบ</div>`, {danger:true, yes:'ลบผู้ดูแล'})) return;
+  try { await staffCall(null, 'delete', {userId:id}); closeModal(); toast('ลบผู้ดูแลแล้ว'); render(); } catch(e){}
+}
+// หน้า "บัญชีของฉัน" ของผู้ดูแล
+function staffAccountView(){
+  return `<div class="stack"><div class="card"><h3>${ic('users')}บัญชีของฉัน</h3>
+    <p style="margin-top:0">${esc(ME.name)} · ผู้ดูแลหอ <b>${esc(S().systemName || '')}</b><br><span class="sm muted">เข้าระบบด้วย ${esc(ME.login)} · ลืม PIN หรือต้องการเปลี่ยน PIN ให้ติดต่อเจ้าของหอ</span></p>
+    <div class="sm muted" style="margin-bottom:12px">ทำได้: จดมิเตอร์ ออกบิล รับเงิน ผู้เช่า แจ้งซ่อม${ME.canRep ? ' · ดูรายงาน' : ''}${ME.canExp ? ' · รายจ่าย' : ''}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="openNotifSettings()">${ic('settings')}ตั้งค่าแจ้งเตือน</button><button class="btn btn-danger" onclick="logout()">ออกจากระบบ</button></div></div></div>`;
+}
+
+/* =========================================================
+   แจ้งเตือนในแอป: กล่องเด้ง + เสียง + กระดิ่ง + Push
+   ========================================================= */
+const NT = {
+  list:[], seenAt:'', shown:{}, ready:false,
+  reset(){ this.list = []; this.seenAt = ''; this.shown = {}; this.ready = false; $('#ntfs').innerHTML = ''; renderBell(); }
+};
+const NTF_ICON = {bill:'📝', pay:'💰', tenant:'👤', repair:'🔧', security:'🚨', daily:'⏰', account:'⚠️'};
+function ntfPrefs(){ try { return Object.assign({sound:true, quiet:true, qs:22, qe:7}, JSON.parse(localStorage.getItem('rent_ntf') || '{}')); } catch(e){ return {sound:true, quiet:true, qs:22, qe:7}; } }
+function setNtfPrefs(p){ try { localStorage.setItem('rent_ntf', JSON.stringify(p)); } catch(e){} }
+const unreadN = () => NT.list.filter(x => !NT.seenAt || x.updated_at > NT.seenAt).length;
+function renderBell(){
+  const c = unreadN(), el = $('#bellCnt');
+  if(!el) return;
+  el.textContent = c > 99 ? '99+' : c; el.classList.toggle('hide', !c);
+}
+function upsertNotif(x){ const i = NT.list.findIndex(y => y.id === x.id); if(i > -1) NT.list[i] = x; else NT.list.unshift(x); NT.list.sort((a, b) => b.updated_at.localeCompare(a.updated_at)); }
+async function loadNotifs(){
+  if(!STAFF_ON) return;
+  const d = await Supa.notifs();
+  NT.list = d.list; NT.seenAt = d.seenAt; NT.ready = true;
+  d.list.forEach(x => NT.shown[x.id] = x.cnt);
+  renderBell();
+  const c = unreadN();
+  if(c) popNotif({id:'sum', kind:'daily', title:`มีแจ้งเตือนใหม่ ${c} รายการ`, body:'แตะเพื่อดูทั้งหมด', link:'@list'}, false);
+  const go2 = new URLSearchParams(location.search).get('n');
+  if(go2){ history.replaceState(null, '', location.pathname); followLink(go2); }
+}
+function onNotif(x){
+  upsertNotif(x); renderBell();
+  if(NT.shown[x.id] === x.cnt) return;   // เคยเด้งแล้ว
+  NT.shown[x.id] = x.cnt;
+  popNotif(x, true);
+}
+// กล่องข้อความเด้ง: อยู่ 5 วินาทีแล้วจาง ชี้/แตะค้างไม่หาย ซ้อนได้ 3 อัน
+function popNotif(x, sound){
+  const wrap = $('#ntfs');
+  wrap.querySelectorAll('.ntf[data-id="' + x.id + '"]').forEach(el => el.remove());
+  const el = document.createElement('div');
+  el.className = 'ntf k-' + (x.kind || ''); el.dataset.id = x.id;
+  el.innerHTML = `<div class="ni">${NTF_ICON[x.kind] || '🔔'}</div><div style="min-width:0"><div class="nt">${esc(x.title)}</div>${x.body ? `<div class="nb">${esc(x.body)}</div>` : ''}</div><button class="nx" aria-label="ปิด">×</button>`;
+  let timer = null, gone = false;
+  const close = () => { if(gone) return; gone = true; el.classList.add('out'); setTimeout(() => { el.remove(); stackNotifs(); }, 400); };
+  const arm = () => { clearTimeout(timer); timer = setTimeout(close, 5000); };
+  el.addEventListener('mouseenter', () => clearTimeout(timer)); el.addEventListener('mouseleave', arm);
+  el.addEventListener('touchstart', () => clearTimeout(timer), {passive:true}); el.addEventListener('touchend', arm);
+  el.querySelector('.nx').onclick = ev => { ev.stopPropagation(); close(); };
+  el.onclick = () => { close(); x.link === '@list' ? openNotifs() : followLink(x.link); };
+  wrap.prepend(el); arm(); stackNotifs();
+  if(sound) { chime(x.kind === 'security' || x.kind === 'account'); const b = $('#bellBtn'); b.classList.remove('ring'); void b.offsetWidth; b.classList.add('ring'); }
+}
+function stackNotifs(){
+  const wrap = $('#ntfs'), items = [...wrap.querySelectorAll('.ntf:not(.out)')];
+  items.forEach((el, i) => el.style.display = i < 3 ? '' : 'none');
+  let more = wrap.querySelector('.ntf-more');
+  const extra = items.length - 3;
+  if(extra > 0){
+    if(!more){ more = document.createElement('div'); more.className = 'ntf-more'; more.onclick = () => { wrap.innerHTML = ''; openNotifs(); }; wrap.appendChild(more); }
+    more.textContent = 'และอีก ' + extra + ' รายการ';
+  } else if(more) more.remove();
+}
+function followLink(link){
+  if(!link) return openNotifs();
+  const [k, id] = String(link).split(':');
+  if(k === 'bill' && id && DB.bills.find(b => b.id === id)) return openInvoice(id);
+  const page = {bill:'bills', bills:'bills', pay:'bills', tenant:'tenants', tenants:'tenants', repair:'repairs', settings:'settings'}[k];
+  if(page && pageAllowed(page)){ closeModal(); go(page); }
+}
+async function openNotifs(){
+  const items = NT.list;
+  const seen = NT.seenAt;
+  openModal({title:'แจ้งเตือน', size:'sm',
+    body: items.length ? `<div class="list ntf-list">${items.map(x => `<div class="row ${!seen || x.updated_at > seen ? 'unread' : ''}" onclick="closeModal();followLink('${esc(x.link || '')}')">
+        <div class="ni">${NTF_ICON[x.kind] || '🔔'}</div>
+        <div class="main"><div class="t">${esc(x.title)}</div>${x.body ? `<div class="s">${esc(x.body)}</div>` : ''}<div class="s">${timeAgo(x.updated_at)}</div></div></div>`).join('')}</div>`
+      : emptyBox('check', 'ยังไม่มีแจ้งเตือนใน 30 วันที่ผ่านมา'),
+    foot:`<button class="btn" onclick="openNotifSettings()">${ic('settings')}ตั้งค่าแจ้งเตือน</button><div style="flex:1"></div><button class="btn btn-primary" onclick="closeModal()">ปิด</button>`});
+  if(unreadN()){ try { NT.seenAt = await Supa.markSeen(); renderBell(); } catch(e){} }
+}
+
+/* ---------- เสียง (สร้างเสียงเอง ไม่ต้องโหลดไฟล์) ---------- */
+let AC = null;
+function audioCtx(){ if(!AC){ const C = window.AudioContext || window.webkitAudioContext; if(C) AC = new C(); } return AC; }
+// เบราว์เซอร์ให้เล่นเสียงได้หลังผู้ใช้แตะหน้าจอ 1 ครั้ง: เตรียมเสียงไว้ตั้งแต่แตะครั้งแรก
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, function unlockAudio(){
+  const c = audioCtx(); if(c && c.state === 'suspended') c.resume();
+  if(c && c.state === 'running') ['pointerdown', 'keydown', 'touchstart'].forEach(e2 => document.removeEventListener(e2, unlockAudio, true));
+}, true));
+function inQuietHours(p){
+  if(!p.quiet || p.qs === p.qe) return false;
+  const h = new Date().getHours();
+  return p.qs < p.qe ? (h >= p.qs && h < p.qe) : (h >= p.qs || h < p.qe);
+}
+function chime(urgent, force){
+  const p = ntfPrefs();
+  if(!force && (!p.sound || inQuietHours(p))) return;
+  const c = audioCtx(); if(!c) return;
+  if(c.state === 'suspended') c.resume();
+  const ding = (t, f, dur, vol) => {
+    const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 2.01;
+    const g2 = c.createGain(); g2.gain.value = .25;
+    o.connect(g); o2.connect(g2); g2.connect(g); g.connect(c.destination);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.start(t); o2.start(t); o.stop(t + dur + .05); o2.stop(t + dur + .05);
+  };
+  const t = c.currentTime + .02;
+  if(urgent){ ding(t, 1046, .35, .5); ding(t + .22, 1318, .45, .5); ding(t + .6, 1046, .35, .5); ding(t + .82, 1318, .5, .5); }
+  else { ding(t, 880, .5, .35); ding(t + .13, 1318, .7, .3); }
+}
+
+/* ---------- ตั้งค่าแจ้งเตือน + Push ---------- */
+const hourOpts = sel => Array.from({length:24}, (_, h) => `<option value="${h}" ${h === sel ? 'selected' : ''}>${pad(h)}:00</option>`).join('');
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function pushState(){
+  if(!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return isIOS() && !(window.PWA && PWA.installed()) ? 'ios-install' : 'unsupported';
+  if(Notification.permission === 'denied') return 'denied';
+  try { const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); return sub ? 'on' : 'off'; } catch(e){ return 'off'; }
+}
+async function openNotifSettings(){
+  const p = ntfPrefs(), ps = await pushState();
+  const pushTxt = {on:'เปิดอยู่: เครื่องนี้จะได้รับแจ้งเตือนแม้ปิดแอป', off:'ปิดอยู่', denied:'เบราว์เซอร์บล็อกการแจ้งเตือนของเว็บนี้ไว้ ให้เปิดในตั้งค่าเบราว์เซอร์ (ไอคอนแม่กุญแจข้างช่องที่อยู่เว็บ) แล้วลองใหม่',
+    unsupported:'เบราว์เซอร์นี้ไม่รองรับ ลองใช้ Chrome / Edge / Safari รุ่นใหม่', 'ios-install':'iPhone / iPad: ต้องติดตั้งเป็นแอปบนหน้าจอโฮมก่อน (Safari → แชร์ → เพิ่มไปยังหน้าจอโฮม) แล้วเปิดจากไอคอนแอป'}[ps];
+  openModal({title:'ตั้งค่าแจ้งเตือน', size:'sm',
+    body:`<form id="nsForm" onsubmit="return false">
+      <label class="switch-line"><input type="checkbox" name="sound" ${p.sound ? 'checked' : ''}>มีเสียงเมื่อมีแจ้งเตือน</label>
+      <label class="switch-line"><input type="checkbox" name="quiet" ${p.quiet ? 'checked' : ''}>ช่วงเวลาเงียบ (เด้งแต่ไม่มีเสียง)</label>
+      <div style="display:flex;gap:8px;align-items:center;margin:0 0 6px 28px"><select name="qs" style="width:auto">${hourOpts(p.qs)}</select> ถึง <select name="qe" style="width:auto">${hourOpts(p.qe)}</select></div>
+      <button type="button" class="btn btn-sm" onclick="chime(false,true);setTimeout(()=>chime(true,true),1300)">🔊 ทดลองเสียง</button>
+      <div class="hint">เสียงจะดังหลังแตะหน้าจอ 1 ครั้งหลังเปิดแอป · iPhone ที่เปิดโหมดเงียบจะไม่มีเสียง</div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+      <div style="font-weight:600">แจ้งเตือนเมื่อปิดแอป (Push)</div>
+      <div class="sm muted" style="margin:4px 0 10px">${pushTxt}</div>
+      ${ps === 'on' ? `<button type="button" class="btn btn-sm" id="pushBtn" onclick="disablePush()">ปิดแจ้งเตือนเมื่อปิดแอป</button>`
+        : ps === 'off' ? `<button type="button" class="btn btn-sm btn-primary" id="pushBtn" onclick="enablePush()">${ic('check')}เปิดแจ้งเตือนเมื่อปิดแอป</button>` : ''}
+    </form>`,
+    foot:`<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn btn-primary" onclick="saveNotifSettings()">${ic('check')}บันทึก</button>`});
+}
+function readNsForm(){ const f = $('#nsForm'); return {sound:f.sound.checked, quiet:f.quiet.checked, qs:+f.qs.value, qe:+f.qe.value}; }
+async function saveNotifSettings(){
+  const p = readNsForm(); setNtfPrefs(p);
+  try { const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if(sub) await Supa.savePush(sub, p); } catch(e){}
+  toast('บันทึกการตั้งค่าแจ้งเตือนแล้ว'); closeModal();
+}
+const b64ToU8 = s => { const b = atob((s + '==='.slice((s.length + 3) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function enablePush(){
+  const btn = $('#pushBtn'); if(btn) btn.disabled = true;
+  try {
+    const perm = await Notification.requestPermission();
+    if(perm !== 'granted') throw new Error('ไม่ได้อนุญาตการแจ้งเตือน');
+    const reg = await navigator.serviceWorker.ready;
+    const key = await Supa.pushKey();
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64ToU8(key)});
+    await Supa.savePush(sub, readNsForm());
+    toast('เปิดแจ้งเตือนเมื่อปิดแอปแล้ว'); openNotifSettings();
+  } catch(e){ toast('เปิดแจ้งเตือนไม่สำเร็จ: ' + (e.message || e), 'bad'); if(btn) btn.disabled = false; }
+}
+async function disablePush(){
+  try { const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription();
+    if(sub){ await Supa.removePush(sub.endpoint).catch(() => {}); await sub.unsubscribe(); }
+    toast('ปิดแจ้งเตือนเมื่อปิดแอปแล้ว'); openNotifSettings(); } catch(e){ toast('ปิดไม่สำเร็จ: ' + (e.message || e), 'bad'); }
+}
+// ออกจากระบบ: เลิกส่ง push ของบัญชีนี้มาที่เครื่องนี้ (คนอื่นอาจใช้เครื่องต่อ)
+async function dropPushOnLogout(){
+  try { const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription();
+    if(sub){ await Supa.removePush(sub.endpoint).catch(() => {}); await sub.unsubscribe(); } } catch(e){}
+}
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', ev => { if(ev.data && ev.data.type === 'open-link') followLink(ev.data.link); });
+
+/* ---------- อัปเดตหน้าจอสด: เห็นรายการที่คนอื่นเพิ่งบันทึกทันที ---------- */
+let LIVE_DIRTY = false, LIVE_T = null;
+function startLive(){
+  if(!STAFF_ON) return;
+  Supa.live((sheet, rec, delId) => {
+    const k = KEY[sheet];
+    if(delId) DB[k] = DB[k].filter(x => x.id !== delId);
+    else if(rec) upsertLocal(sheet, rec);
+    LIVE_DIRTY = true; clearTimeout(LIVE_T); LIVE_T = setTimeout(flushLive, 350);
+  }, onNotif);
+}
+function flushLive(){
+  if(!LIVE_DIRTY) return;
+  const a = document.activeElement;
+  const busyUI = $('#modal').classList.contains('show') || $('#confirmBox').classList.contains('show') || (a && $('#view').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName));
+  if(busyUI){ clearTimeout(LIVE_T); LIVE_T = setTimeout(flushLive, 1500); renderNav(); return; }
+  LIVE_DIRTY = false; render();
+}
+
+/* =========================================================
    INIT
    ========================================================= */
 function showIntro(){
@@ -2125,15 +2665,25 @@ function showLock(name){
     $('#lock .btn-primary').insertAdjacentHTML('afterend', '<div class="muted sm pin-hint" style="margin-top:10px">ลืม PIN: ติดต่อผู้ติดตั้งระบบ</div>');
   }
   if(IS_SUPA && !SELF_HOST && !$('#loginEmail')){
-    ($('#pinInput').closest('.pw-wrap') || $('#pinInput')).outerHTML = `<input id="loginEmail" type="email" autocomplete="username" placeholder="อีเมล" style="letter-spacing:normal;font-size:16px;text-align:left;margin:14px 0 8px">
+    ($('#pinInput').closest('.pw-wrap') || $('#pinInput')).outerHTML = `<input id="loginEmail" type="${STAFF_ON ? 'text' : 'email'}" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="${STAFF_ON ? 'อีเมล / เบอร์โทร / ชื่อผู้ใช้' : 'อีเมล'}" style="letter-spacing:normal;font-size:16px;text-align:left;margin:14px 0 8px" ${STAFF_ON ? 'oninput="loginModeSync()"' : ''} onkeydown="if(event.key==='Enter')$('#loginPass').focus()">
       <input id="loginPass" type="password" autocomplete="current-password" placeholder="รหัสผ่าน" style="letter-spacing:normal;font-size:16px;text-align:left;margin:0 0 14px" onkeydown="if(event.key==='Enter')unlock()">`;
-    $('#lock .muted').textContent = 'เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน';
+    $('#lock .muted').innerHTML = STAFF_ON ? 'เจ้าของหอ: อีเมล + รหัสผ่าน<br>ผู้ดูแลหอ: เบอร์โทรหรือชื่อผู้ใช้ + PIN 6 หลัก' : 'เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน';
     if(!SELF_HOST) $('#lock .btn-primary').insertAdjacentHTML('afterend', `<div class="lock-or"><span>หรือ</span></div>
       <button class="btn btn-block" id="demoBtn" onclick="startDemo()">${ic('eye')}ทดลองใช้ระบบ (Demo)</button>
       <div class="muted sm" style="margin-top:6px">ไม่ต้องใช้รหัส ข้อมูลตัวอย่างเก็บในเครื่องนี้เท่านั้น</div>`);
   }
   $('#lockName').textContent = name || S().systemName || 'ระบบจัดการห้องเช่า'; $('#lock').classList.add('show'); $('#splash').classList.add('hide');
   setTimeout(() => (IS_SUPA && !SELF_HOST ? $('#loginEmail') : $('#pinInput')).focus(), 50);
+}
+// หน้าเข้าสู่ระบบ: ไม่มี @ = ผู้ดูแลหอ (ช่องรหัสเปลี่ยนเป็น PIN 6 หลัก)
+const isStaffLogin = () => { const v = ($('#loginEmail') || {}).value || ''; return !!v.trim() && !v.includes('@'); };
+function loginModeSync(){
+  const p = $('#loginPass'); if(!p) return;
+  const st = isStaffLogin();
+  p.placeholder = st ? 'PIN 6 หลัก' : 'รหัสผ่าน';
+  p.inputMode = st ? 'numeric' : 'text';
+  p.maxLength = st ? 6 : 524288;
+  p.autocomplete = st ? 'off' : 'current-password';
 }
 async function unlock(){
   if(SELF_HOST){
@@ -2145,12 +2695,22 @@ async function unlock(){
     finally { busy(false); }
     return load();
   }
+  if(STAFF_ON && isStaffLogin()){
+    const login = $('#loginEmail').value.trim(), pin = $('#loginPass').value.trim();
+    if(!login) return toast('กรุณากรอกเบอร์โทรหรือชื่อผู้ใช้', 'bad');
+    if(!/^\d{6}$/.test(pin)) return toast('กรุณาใส่ PIN ตัวเลข 6 หลัก', 'bad');
+    busy(true);
+    try { await Supa.staffLogin(login, pin); $('#loginPass').value = ''; }
+    catch(e){ $('#loginPass').value = ''; toast((e && e.message) || 'เข้าสู่ระบบไม่สำเร็จ', 'bad'); return; }
+    finally { busy(false); }
+    return load();
+  }
   if(IS_SUPA){
     const mail = $('#loginEmail').value.trim(), pass = $('#loginPass').value;
     if(!mail || !pass) return toast('กรุณากรอกอีเมลและรหัสผ่าน', 'bad');
     busy(true);
     try { await Supa.signIn(mail, pass); $('#loginPass').value = ''; }
-    catch(e){ toast(/invalid/i.test((e && e.message) || '') ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : 'เข้าสู่ระบบไม่สำเร็จ: ' + ((e && e.message) || e), 'bad'); return; }
+    catch(e){ toast(/invalid/i.test((e && e.message) || '') ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' + (STAFF_ON ? ' (ผู้ดูแลหอ: ใส่แค่เบอร์โทรหรือชื่อผู้ใช้ ไม่ต้องมี @)' : '') : 'เข้าสู่ระบบไม่สำเร็จ: ' + ((e && e.message) || e), 'bad'); return; }
     finally { busy(false); }
     return load();
   }
@@ -2175,14 +2735,16 @@ async function savePassword(){
 }
 async function logout(){
   if(!await confirmBox('ออกจากระบบ?')) return;
+  if(STAFF_ON) await dropPushOnLogout();
   await Supa.signOut();
   DB = {settings:{}, rooms:[], tenants:[], bills:[], expenses:[], repairs:[]};
+  NAV_CLOSED = [];
   syncAccountUI();
   $('#view').innerHTML = ''; showLock();
 }
 
 /* ---------- บัญชีลูกค้า: หมดอายุ / เตือน / หน้าแอดมิน ---------- */
-const isAdmin = () => !!(IS_SUPA && !SELF_HOST && DB.account && DB.account.is_admin);
+const isAdmin = () => !!(IS_SUPA && !SELF_HOST && !ME.staff && DB.account && DB.account.is_admin);
 function contactHTML(c){
   if(!c) return '';
   const lines = esc(c).replace(/(0\d{1,2}-?\d{3}-?\d{4})/g, m => `<a href="tel:${m.replace(/-/g,'')}">${m}</a>`);
@@ -2191,8 +2753,14 @@ function contactHTML(c){
 function showExpired(d){
   if(!LOCK_HTML) LOCK_HTML = $('#lock .card').innerHTML;
   const a = d.account || {};
-  const title = d.reason === 'suspended' ? 'บัญชีถูกระงับการใช้งาน' : d.reason === 'missing' ? 'ไม่พบข้อมูลบัญชี' : 'บัญชีหมดอายุแล้ว';
-  const msg = d.reason === 'expired' ? `บัญชี <b>${esc(d.email || a.email)}</b> หมดอายุเมื่อ ${dateTH(a.expires_at)}<br>ข้อมูลของคุณยังอยู่ครบ ต่ออายุแล้วใช้งานต่อได้ทันที`
+  if(ME.staff || d.reason === 'staff-off'){
+    // ผู้ดูแลหอ: ไม่ต้องเห็นรายละเอียดบัญชีของเจ้าของหอ
+    d = Object.assign({}, d, {contact:'', email:''});
+    d.reason = d.reason === 'staff-off' ? 'staff-off' : 'house-off';
+  }
+  const title = d.reason === 'staff-off' ? 'บัญชีผู้ดูแลถูกระงับ' : d.reason === 'house-off' ? 'ระบบของหอพักนี้ใช้งานไม่ได้ชั่วคราว'
+    : d.reason === 'suspended' ? 'บัญชีถูกระงับการใช้งาน' : d.reason === 'missing' ? 'ไม่พบข้อมูลบัญชี' : 'บัญชีหมดอายุแล้ว';
+  const msg = d.reason === 'staff-off' || d.reason === 'house-off' ? 'กรุณาติดต่อเจ้าของหอพัก' : d.reason === 'expired' ? `บัญชี <b>${esc(d.email || a.email)}</b> หมดอายุเมื่อ ${dateTH(a.expires_at)}<br>ข้อมูลของคุณยังอยู่ครบ ต่ออายุแล้วใช้งานต่อได้ทันที`
     : `บัญชี <b>${esc(d.email || a.email || '')}</b> ไม่สามารถใช้งานได้ในขณะนี้`;
   const card = $('#lock .card');
   card.dataset.mode = 'expired';
@@ -2397,8 +2965,11 @@ async function load(quiet){
     if(d.expired) return showExpired(d);
     $('#lock').classList.remove('show');
     DB = {settings:d.settings||{}, rooms:d.rooms||[], tenants:d.tenants||[], bills:d.bills||[], expenses:d.expenses||[], repairs:d.repairs||[], account:d.account||null, contact:d.contact||''};
+    LIVE_DIRTY = false;
+    if(STAFF_ON) applyRole();
     syncAccountUI();
     applyBrand(); render();
+    if(STAFF_ON){ startLive(); if(!NT.ready) loadNotifs().catch(() => {}); }
   } catch(e){
     $('#view').innerHTML = `<div class="card">${emptyBox('alert', 'โหลดข้อมูลไม่สำเร็จ: ' + esc((e && e.message) || e), `<button class="btn btn-primary" onclick="load()">ลองอีกครั้ง</button>`)}</div>`;
   } finally { busy(false); $('#splash').classList.add('hide'); }
