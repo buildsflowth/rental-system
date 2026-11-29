@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ระบบจัดการห้องเช่า</title>
+<title>ระบบจัดการห้องพัก</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%238B6A4E'/%3E%3Cpath d='M5 11.5 12 6l7 5.5M7 10.5V18h10v-7.5' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -515,7 +515,7 @@ img.ph-missing{opacity:.3}
   <div class="brand">
     <div class="logo" id="brandLogo" onclick="openLogo()"><svg class="i" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg></div>
     <div class="brand-txt">
-      <div class="brand-name" id="brandName">ระบบจัดการห้องเช่า</div>
+      <div class="brand-name" id="brandName">ระบบจัดการห้องพัก</div>
       <button class="brand-edit" onclick="editSystemName()"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>เปลี่ยนชื่อระบบ</button>
     </div>
   </div>
@@ -554,7 +554,7 @@ img.ph-missing{opacity:.3}
 <div class="lock" id="lock">
   <div class="card">
     <div class="logo" style="margin:0 auto 10px"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
-    <h3 style="justify-content:center;margin:0" id="lockName">ระบบจัดการห้องเช่า</h3>
+    <h3 style="justify-content:center;margin:0" id="lockName">ระบบจัดการห้องพัก</h3>
     <div class="muted sm">กรุณาใส่รหัส PIN เพื่อเข้าใช้งาน</div>
     <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" onkeydown="if(event.key==='Enter')unlock()">
     <button class="btn btn-primary btn-block" onclick="unlock()">เข้าสู่ระบบ</button>
@@ -660,15 +660,15 @@ const IS_GAS = !!(window.google && google.script && google.script.run);
 const SUPA_CFG = window.SUPABASE_CONFIG || null;          // มีไฟล์ config.js = เวอร์ชัน GitHub + Supabase
 const SELF_HOST = !!(SUPA_CFG && SUPA_CFG.selfHost);      // ระบบส่วนตัวบน GitHub + Supabase ของลูกค้าเอง (ไม่มีหน้าแอดมิน/วันหมดอายุ)
 const OWNER_EMAIL = (SUPA_CFG && SUPA_CFG.ownerEmail) || 'owner@rental.app';   // ระบบส่วนตัว: บัญชีเดียวของเจ้าของหอ เข้าระบบด้วย PIN 6 หลัก (PIN = รหัสผ่านของบัญชีนี้)
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const VENDOR = {name:'Buildsflowth', line:'@287yhkhu', url:'https://line.me/R/ti/p/@287yhkhu'};
 const DEMO = !IS_GAS && /[?&]demo(=|&|$)/.test(location.search);   // ?demo = ทดลองใช้ (ข้อมูลตัวอย่างในเครื่อง ไม่ต้องล็อกอิน)
 const IS_SUPA = !IS_GAS && !DEMO && !!(SUPA_CFG && SUPA_CFG.url && SUPA_CFG.key);
 const LIVE = IS_GAS || IS_SUPA;                           // ใช้งานจริง (ไม่ใช่โหมดทดลอง)
 // ผู้ดูแลหอพัก + แจ้งเตือนในแอป: เฉพาะแพ็กเกจ A (สมาชิกออนไลน์)
 const STAFF_ON = IS_SUPA && !SELF_HOST;
-// ห้องพักรายวัน: แพ็กเกจ A + โหมดทดลอง (B Google Sheet และ C ระบบส่วนตัว ทำภายหลัง)
-const DAILY_ON = !IS_GAS && !SELF_HOST;
+// ห้องพักรายวัน: ทุกแพ็กเกจ (A สมาชิกออนไลน์ · B Google Sheet · C ระบบส่วนตัว) + โหมดทดลอง
+const DAILY_ON = true;
 const MAX_STAFF = 2;
 let ME = {staff:false, uid:'', ownerId:'', name:'', canExp:true, canRep:true, canDisc:true};   // ผู้ใช้ที่เข้าระบบอยู่
 let STAFF = [];                                                                       // ผู้ดูแลทั้งหมดของหอนี้ (ใช้แสดงชื่อ "บันทึกโดย")
@@ -683,7 +683,10 @@ try { PIN = sessionStorage.getItem('rent_pin') || ''; } catch(e){}
 function api(fn, ...args){
   args.unshift(PIN);
   if(IS_GAS){
-    return new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej)['api'+fn](...args));
+    // Apps Script ส่งกลับแค่ข้อความ: แปลงรหัสชนกัน (จองซ้อน) ให้หน้าจอแจ้งแบบเดียวกับแพ็กเกจอื่น
+    return new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(e => {
+      const m = (e && e.message) || String(e), err = e instanceof Error ? e : new Error(m), c = m.match(/\b(DUP_STAY)\b/);
+      if(c) err.code = c[1]; rej(err); })['api'+fn](...args));
   }
   if(IS_SUPA) return Supa['api'+fn](...args);
   return new Promise((res, rej) => setTimeout(() => { try { res(Mock['api'+fn](...args)); } catch(e){ rej(e); } }, 120));
@@ -876,7 +879,7 @@ const Supa = (() => {
   const NUM = new Set(['ver','price','waterFlat','deposit','rent','waterPrev','waterCurr','waterRate','waterAmt','elecPrev','elecCurr','elecRate','elecAmt','discount','total','advMonths','amount','cost','dailyRate','weekendRate','maxGuests','guests']);
   const DATE = new Set(['startDate','endDate','dueDate','paidDate','moveInDate','date','doneDate','checkIn','checkOut','closedAt']);
   const JSONF = new Set(['extras','nightly','items','payments']);
-  const DEF = {systemName:'ระบบจัดการห้องเช่า', ownerName:'', address:'', phone:'', bankName:'', accountName:'', accountNo:'', promptPay:'',
+  const DEF = {systemName:'ระบบจัดการห้องพัก', ownerName:'', address:'', phone:'', bankName:'', accountName:'', accountNo:'', promptPay:'',
     qrPath:'', signPath:'', signMode:'all', waterMode:'unit', waterFlat:'100', waterRate:'18', waterMin:'0', elecRate:'8', commonFee:'0',
     dueDay:'5', invoiceNote:'กรุณาชำระเงินภายในวันที่กำหนด ขอบคุณค่ะ'};
   const PRIVATE = ['qrImage','signImage','logoImage','hasPin','pinHash','newPin','userEmail'];
@@ -1022,8 +1025,18 @@ const Supa = (() => {
       for(let i = 0; i < old.length; i += 100){
         const part = old.slice(i, i + 100);
         chk(await client().storage.from('files').remove(part));
-        for(const [t, col] of [['bills','water_photo'], ['bills','elec_photo'], ['bills','pay_slip'], ['expenses','receipt_photo'], ['repairs','receipt_photo']])
+        for(const [t, col] of [['bills','water_photo'], ['bills','elec_photo'], ['bills','pay_slip'], ['expenses','receipt_photo'], ['repairs','receipt_photo'], ['stays','id_photo']])
           chk(await client().from(t).update({[col]:''}).in(col, part));
+      }
+      // รูปบัตรลูกค้ารายวัน: ลบเมื่อปิดการจองเกิน 30 วัน (PDPA)
+      const idCut = addDays2(todayStr(), -30);
+      for(let i = 0; i < 20; i++){
+        const rows = chk(await client().from('stays').select('id,id_photo').in('status', ['out','cancel','noshow']).lt('closed_at', idCut).neq('id_photo', '').limit(100));
+        if(!rows.length) break;
+        const paths = rows.map(r => r.id_photo).filter(own);
+        if(paths.length) chk(await client().storage.from('files').remove(paths));
+        chk(await client().from('stays').update({id_photo:''}).in('id', rows.map(r => r.id)));
+        if(rows.length < 100) break;
       }
       localStorage.setItem(k, String(Date.now()));
     } catch(e){}
@@ -1080,10 +1093,10 @@ const Supa = (() => {
       if(!(await session())) return {locked:true, systemName:''};
       if(SELF_HOST){
         if(PHOTO_KEEP_MONTHS) await cleanupOldPhotos(PHOTO_KEEP_MONTHS);
-        const [s, rooms, tenants, bills, expenses, repairs] = await Promise.all([getSettings(), all('rooms'), all('tenants'), all('bills'), all('expenses'), all('repairs')]);
+        const [s, rooms, tenants, bills, expenses, repairs, stays] = await Promise.all([getSettings(), all('rooms'), all('tenants'), all('bills'), all('expenses'), all('repairs'), all('stays')]);
         const p = pub(s);
         [p.qrImage, p.signImage, p.logoImage] = await Promise.all([download(s.qrPath), download(s.signPath), download(s.logoPath)]);
-        return {settings:p, rooms, tenants, bills, expenses, repairs, account:null, contact:''};
+        return {settings:p, rooms, tenants, bills, expenses, repairs, stays, account:null, contact:''};
       }
       // ผู้ดูแลหอ: อ่านข้อมูลของตัวเองก่อน เพื่อรู้ว่าทำงานให้หอไหน (เจ้าของหอจะไม่มีแถวนี้)
       const stRes = await client().from('staff').select('*');
@@ -1272,7 +1285,7 @@ function toggleNavSec(btn){
   NAV_CLOSED = NAV_CLOSED.filter(s => s !== sec); if(shut) NAV_CLOSED.push(sec);
 }
 /* ---------- รูปโปรไฟล์ที่พัก (เจ้าของหอตั้งได้คนเดียว) ---------- */
-const LOGO_ON = !IS_GAS;
+const LOGO_ON = true;
 const HOUSE_SVG = '<svg class="i" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>';
 const canEditLogo = () => LOGO_ON && !ME.staff;
 function logoHTML(src){ return src ? `<img src="${src}" alt="รูปที่พัก">` : HOUSE_SVG; }
@@ -1310,7 +1323,7 @@ async function removeLogo(){
   try { await call('RemoveLogo'); DB.settings.logoImage = ''; applyBrand(); toast('ลบรูปแล้ว'); } catch(e){}
 }
 function applyBrand(){
-  const name = S().systemName || 'ระบบจัดการห้องเช่า';
+  const name = S().systemName || 'ระบบจัดการห้องพัก';
   $('#brandLogo').innerHTML = logoHTML(LOGO_ON ? S().logoImage : '');
   $('#brandLogo').title = canEditLogo() ? 'เปลี่ยนรูปโปรไฟล์ที่พัก' : '';
   document.body.classList.toggle('can-logo', canEditLogo());
@@ -1416,7 +1429,7 @@ VIEWS.dashboard = () => {
 };
 function statCard(icon, lbl, val, sub){ return `<div class="card stat"><div class="lbl"><span class="dot">${ic(icon)}</span>${lbl}</div><div class="val">${val}</div><div class="sub">${sub||''}</div></div>`; }
 function welcomeCard(){
-  return `<div class="card welcome"><h2>ยินดีต้อนรับสู่ ${esc(S().systemName||'ระบบจัดการห้องเช่า')}</h2><div style="opacity:.85">เริ่มต้นใช้งานได้ใน 4 ขั้นตอนง่าย ๆ</div>
+  return `<div class="card welcome"><h2>ยินดีต้อนรับสู่ ${esc(S().systemName||'ระบบจัดการห้องพัก')}</h2><div style="opacity:.85">เริ่มต้นใช้งานได้ใน 4 ขั้นตอนง่าย ๆ</div>
     <div class="steps">
       <button onclick="editSystemName()"><b>1. ตั้งชื่อระบบ</b><span class="sm">ชื่อหอพัก/อพาร์ตเมนต์</span></button>
       <button onclick="go('settings')"><b>2. ตั้งค่าน้ำ-ไฟ</b><span class="sm">อัตราต่อหน่วย วันครบกำหนด</span></button>
@@ -1568,8 +1581,8 @@ let PH = {water:{}, elec:{}};
 const PHOTO_CACHE = {};
 const PH_LABEL = {water:'มิเตอร์น้ำ', elec:'มิเตอร์ไฟ', slip:'หลักฐานการรับเงิน', receipt:'หลักฐานการจ่ายเงิน', idcard:'รูปบัตร'};
 function initPhotos(b){ PH = {water:{orig:(b && b.waterPhoto) || ''}, elec:{orig:(b && b.elecPhoto) || ''}}; }
-// หลักฐานการเงิน (สลิป/ใบเสร็จ): ยังไม่รองรับในแพ็กเกจ Google Sheet
-const PROOF_ON = !IS_GAS;
+// หลักฐานการเงิน (สลิป/ใบเสร็จ) และรูปบัตรลูกค้ารายวัน: ทุกแพ็กเกจ (Google Sheet เก็บใน Drive ของลูกค้า)
+const PROOF_ON = true;
 function initProof(k, v){ PH[k] = {orig: v || ''}; }
 const proofField = k => PROOF_ON ? `<div class="field full"><span>${PH_LABEL[k]} (ไม่บังคับ · สลิปโอน/ใบเสร็จ)</span>${photoBox(k)}</div>` : '';
 // ปุ่มดูหลักฐานในรายการ
@@ -2575,12 +2588,13 @@ VIEWS.settings = () => { if(ME.staff) return staffAccountView(); const s = S(); 
     <div class="card"><h3>${ic('download')}สำรองข้อมูล</h3>
       <p class="sm muted" style="margin-top:0">${IS_GAS ? 'ข้อมูลทั้งหมดถูกเก็บใน Google Sheet ของคุณ สามารถดาวน์โหลดสำเนาเป็นไฟล์ JSON ได้' : IS_SUPA ? 'ข้อมูลทั้งหมดถูกเก็บในฐานข้อมูล Supabase ของคุณ สามารถดาวน์โหลดสำเนาเป็นไฟล์ JSON ได้' : 'โหมดทดลอง: ข้อมูลอยู่ในเบราว์เซอร์นี้เท่านั้น'}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="backupJSON()">${ic('download')}ดาวน์โหลดข้อมูล (JSON)</button>${!LIVE?`<button class="btn btn-danger" onclick="resetDemo()">รีเซ็ตข้อมูลทดลอง</button>`:''}</div>
-      ${IS_GAS ? '<p class="hint" style="margin-bottom:0">สำรองทั้งไฟล์ได้ที่ Google Sheet เมนู <b>ระบบห้องเช่า → สำรองข้อมูลตอนนี้</b> หรือเปิดสำรองอัตโนมัติทุกสัปดาห์</p>' : ''}</div>
+      ${IS_GAS ? '<p class="hint" style="margin-bottom:0">สำรองทั้งไฟล์ได้ที่ Google Sheet เมนู <b>ระบบห้องพัก → สำรองข้อมูลตอนนี้</b> หรือเปิดสำรองอัตโนมัติทุกสัปดาห์</p>' : ''}</div>
     ${LIVE ? `<div class="card"><h3>${ic('settings')}เกี่ยวกับระบบ</h3>
-      <p class="sm muted" style="margin-top:0">ระบบจัดการห้องเช่า เวอร์ชัน <b>${APP_VERSION}</b><br>
+      <p class="sm muted" style="margin-top:0">ระบบจัดการห้องพัก รายวัน รายเดือน เวอร์ชัน <b>${APP_VERSION}</b><br>
         รุ่น: <b>${IS_GAS ? 'Google Sheet (ซื้อขาด)' : SELF_HOST ? 'ระบบส่วนตัว GitHub + Supabase' : 'สมาชิกออนไลน์'}</b><br>
         จำนวนห้องสูงสุด: <b>${ROOM_LIMIT} ห้อง</b> (ใช้แล้ว ${DB.rooms.length} ห้อง)<br>
         รูปมิเตอร์: ${PHOTO_KEEP_MONTHS ? 'เก็บย้อนหลัง <b>' + (PHOTO_KEEP_MONTHS >= 24 ? PHOTO_KEEP_MONTHS / 12 + ' ปี' : PHOTO_KEEP_MONTHS + ' เดือน') + '</b> แล้วลบอัตโนมัติ' : 'เก็บใน Google Drive ของคุณ ไม่ลบอัตโนมัติ'}<br>
+        รูปบัตรลูกค้ารายวัน: ลบอัตโนมัติหลังออก/ยกเลิก <b>30 วัน</b> (PDPA)<br>
         พัฒนาโดย ${VENDOR.name} · LINE ${VENDOR.line}</p>
       <a class="btn" href="${VENDOR.url}" target="_blank" rel="noopener">${ic('phone')}ติดต่อผู้พัฒนา / แจ้งปัญหา</a></div>` : ''}
   </div></div>`; };
@@ -3500,7 +3514,7 @@ async function saveStaff(id){
 }
 function staffCredText(name, login, pin){
   const url = location.origin + location.pathname;
-  return `ข้อมูลเข้าระบบผู้ดูแลหอ (${S().systemName || 'ระบบจัดการห้องเช่า'})\nสำหรับ: ${name}\nลิงก์: ${url}\nเบอร์โทร/ชื่อผู้ใช้: ${login}\nPIN: ${pin}\n\nติดตั้งเป็นแอปบนมือถือได้ เพื่อรับแจ้งเตือน`;
+  return `ข้อมูลเข้าระบบผู้ดูแลหอ (${S().systemName || 'ระบบจัดการห้องพัก'})\nสำหรับ: ${name}\nลิงก์: ${url}\nเบอร์โทร/ชื่อผู้ใช้: ${login}\nPIN: ${pin}\n\nติดตั้งเป็นแอปบนมือถือได้ เพื่อรับแจ้งเตือน`;
 }
 function showStaffCred(name, login, pin){
   const t = staffCredText(name, login, pin);
@@ -3737,7 +3751,7 @@ function showIntro(){
     ['chart','รายงานสรุปยอด','รายรับ รายจ่าย ยอดค้าง และกำไรสุทธิ รายเดือน/รายปี'],
     ['users','ผู้เช่า ห้องพัก แจ้งซ่อม','ครบในที่เดียว ใช้ได้ทั้งมือถือ แท็บเล็ต และคอมพิวเตอร์']];
   openModal({title:'ยินดีต้อนรับสู่เวอร์ชันทดลอง', size:'sm',
-    body:`<p style="margin-top:0">${SUPA_CFG ? 'ระบบจัดการห้องเช่าออนไลน์ เปิดได้ทุกเครื่องทั้งมือถือและคอมพิวเตอร์' : 'ระบบจัดการห้องเช่าที่ใช้ Google Sheet เป็นฐานข้อมูล'} ข้อมูลในเดโมนี้เป็นตัวอย่าง ลองกดใช้งานได้ทุกเมนู</p>
+    body:`<p style="margin-top:0">${SUPA_CFG ? 'ระบบจัดการห้องพัก รายวัน รายเดือน รีสอร์ท โรงแรม อพาร์ทเมนท์ ออนไลน์ เปิดได้ทุกเครื่องทั้งมือถือและคอมพิวเตอร์' : 'ระบบจัดการห้องพักที่ใช้ Google Sheet เป็นฐานข้อมูล'} ข้อมูลในเดโมนี้เป็นตัวอย่าง ลองกดใช้งานได้ทุกเมนู</p>
       <div class="list">${f.map(([i,t,s]) => `<div class="row" style="padding:10px 0"><div class="avatar">${ic(i)}</div><div class="main"><div class="t">${t}</div><div class="s">${s}</div></div></div>`).join('')}</div>`,
     foot:`<button class="btn btn-primary btn-block" onclick="closeModal()">เริ่มทดลองใช้</button>`});
 }
@@ -3758,7 +3772,7 @@ function showLock(name){
       <button class="btn btn-block" id="demoBtn" onclick="startDemo()">${ic('eye')}ทดลองใช้ระบบ (Demo)</button>
       <div class="muted sm" style="margin-top:6px">ไม่ต้องใช้รหัส ข้อมูลตัวอย่างเก็บในเครื่องนี้เท่านั้น</div>`);
   }
-  $('#lockName').textContent = name || S().systemName || 'ระบบจัดการห้องเช่า'; $('#lock').classList.add('show'); $('#splash').classList.add('hide');
+  $('#lockName').textContent = name || S().systemName || 'ระบบจัดการห้องพัก'; $('#lock').classList.add('show'); $('#splash').classList.add('hide');
   setTimeout(() => (IS_SUPA && !SELF_HOST ? $('#loginEmail') : $('#pinInput')).focus(), 50);
 }
 // หน้าเข้าสู่ระบบ: ไม่มี @ = ผู้ดูแลหอ (ช่องรหัสเปลี่ยนเป็น PIN 6 หลัก)
@@ -3976,7 +3990,7 @@ async function saveCustomer(id){
 }
 function credText(email, pw, exp){
   const link = location.href.split('#')[0].split('?')[0];
-  return `ระบบ: ${S().systemName || 'ระบบจัดการห้องเช่า'}\nลิงก์เข้าใช้งาน: ${link}\nอีเมล: ${email}\nรหัสผ่าน: ${pw}\n${exp ? 'ใช้งานได้ถึง: ' + dateTH(exp) : 'ไม่มีวันหมดอายุ'}\n(แนะนำให้เปลี่ยนรหัสผ่านที่เมนู ตั้งค่าระบบ → บัญชีผู้ใช้)`;
+  return `ระบบ: ${S().systemName || 'ระบบจัดการห้องพัก'}\nลิงก์เข้าใช้งาน: ${link}\nอีเมล: ${email}\nรหัสผ่าน: ${pw}\n${exp ? 'ใช้งานได้ถึง: ' + dateTH(exp) : 'ไม่มีวันหมดอายุ'}\n(แนะนำให้เปลี่ยนรหัสผ่านที่เมนู ตั้งค่าระบบ → บัญชีผู้ใช้)`;
 }
 function showCredentials(email, pw, exp){
   const t = credText(email, pw, exp);
