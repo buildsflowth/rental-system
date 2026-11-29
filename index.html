@@ -1121,7 +1121,9 @@ const PAGES = [
 const BOTTOM = ['dashboard','bills','rooms','tenants'];
 
 function renderNav(){
-  const unpaid = DB.bills.filter(b => b.status !== 'paid').length;
+  // งานบิลที่ยังไม่เสร็จ = บิลที่ยังไม่ได้รับเงิน (ทุกเดือน) + ห้องที่มีผู้เช่าแต่ยังไม่ออกบิลเดือนนี้
+  const unpaid = DB.bills.filter(b => b.status !== 'paid').length
+    + DB.rooms.filter(r => tenantOf(r.id) && !billOf(r.id, thisMonth())).length;
   const rep = DB.repairs.filter(r => r.status !== 'done').length;
   const badge = id => id==='bills' && unpaid ? `<span class="cnt">${unpaid}</span>` : id==='repairs' && rep ? `<span class="cnt">${rep}</span>` : '';
   // จัดกลุ่มเมนูตามหัวข้อ (หลัก/รายงาน/ตั้งค่า) กดหัวข้อเพื่อพับ/กาง (จำไว้ในเครื่อง)
