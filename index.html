@@ -1949,8 +1949,8 @@ function renderRoomList(){
   const list = sortRooms(DB.rooms).filter(r => (RF.st==='all' || roomStatus(r)===RF.st) &&
     (!q || [r.number, r.type, r.floor, (tenantOf(r.id)||{}).name].join(' ').toLowerCase().includes(q)));
   if(!list.length){ $('#roomList').innerHTML = `<div class="card">${emptyBox('door', DB.rooms.length ? 'ไม่พบห้องที่ค้นหา' : 'ยังไม่มีห้องพัก', DB.rooms.length?'':`<button class="btn btn-primary" onclick="openBulkRooms()">${ic('plus')}เพิ่มห้องพัก</button>`)}</div>`; return; }
-  // แยกหมวด รายเดือน / รายวัน / ทั้งสองแบบ (แสดงหัวข้อเฉพาะเมื่อมีห้องมากกว่า 1 แบบในระบบ) · ในหมวดเรียงเลขห้องน้อยไปมาก
-  const groups = [['monthly','ห้องพักรายเดือน'], ['daily','ห้องพักรายวัน'], ['both','ห้องพักรายวัน + รายเดือน']]
+  // แยกหมวด รายวัน / รายเดือน / ทั้งสองแบบ (แสดงหัวข้อเฉพาะเมื่อมีห้องมากกว่า 1 แบบในระบบ) · ในหมวดเรียงเลขห้องน้อยไปมาก
+  const groups = [['daily','ห้องพักรายวัน'], ['monthly','ห้องพักรายเดือน'], ['both','ห้องพักรายวัน + รายเดือน']]
     .map(([k, label]) => ({k, label, rooms:list.filter(r => rentMode(r) === k)})).filter(g => g.rooms.length);
   const showHead = new Set(DB.rooms.map(rentMode)).size > 1;
   $('#roomList').innerHTML = groups.map(g => (showHead ? `<div class="room-grp"><b>${g.label}</b><span class="c">${g.rooms.length} ห้อง</span></div>` : '') + roomCards(g.rooms)).join('');
