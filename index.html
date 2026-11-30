@@ -469,6 +469,9 @@ img.ph-missing{opacity:.3}
 .stay-box{background:var(--egg);border-radius:12px;padding:12px 14px}
 .hold-line{display:flex;align-items:center;gap:8px;padding:4px 0}
 .hold-line .nm{flex:1}
+.room-grp{display:flex;align-items:center;gap:10px;margin:22px 0 12px;font-size:17px}
+.room-grp:first-child{margin-top:0}
+.room-grp .c{font-size:13px;color:var(--muted);background:var(--line);padding:2px 10px;border-radius:999px}
 .hold-line input[type=checkbox]{width:18px;min-height:18px;flex:none}
 .hold-line input[type=number]{width:110px}
 .fee-line{flex-wrap:wrap;border-bottom:1px solid var(--line, #eee)}
@@ -1945,8 +1948,15 @@ function renderRoomList(){
   const q = RF.q.trim().toLowerCase();
   const list = sortRooms(DB.rooms).filter(r => (RF.st==='all' || roomStatus(r)===RF.st) &&
     (!q || [r.number, r.type, r.floor, (tenantOf(r.id)||{}).name].join(' ').toLowerCase().includes(q)));
-  $('#roomList').innerHTML = !list.length ? `<div class="card">${emptyBox('door', DB.rooms.length ? 'ไม่พบห้องที่ค้นหา' : 'ยังไม่มีห้องพัก', DB.rooms.length?'':`<button class="btn btn-primary" onclick="openBulkRooms()">${ic('plus')}เพิ่มห้องพัก</button>`)}</div>` :
-  `<div class="grid auto">${list.map(r => { const st = roomStatus(r), t = tenantOf(r.id);
+  if(!list.length){ $('#roomList').innerHTML = `<div class="card">${emptyBox('door', DB.rooms.length ? 'ไม่พบห้องที่ค้นหา' : 'ยังไม่มีห้องพัก', DB.rooms.length?'':`<button class="btn btn-primary" onclick="openBulkRooms()">${ic('plus')}เพิ่มห้องพัก</button>`)}</div>`; return; }
+  // แยกหมวด รายเดือน / รายวัน / ทั้งสองแบบ (แสดงหัวข้อเฉพาะเมื่อมีห้องมากกว่า 1 แบบในระบบ) · ในหมวดเรียงเลขห้องน้อยไปมาก
+  const groups = [['monthly','ห้องพักรายเดือน'], ['daily','ห้องพักรายวัน'], ['both','ห้องพักรายวัน + รายเดือน']]
+    .map(([k, label]) => ({k, label, rooms:list.filter(r => rentMode(r) === k)})).filter(g => g.rooms.length);
+  const showHead = new Set(DB.rooms.map(rentMode)).size > 1;
+  $('#roomList').innerHTML = groups.map(g => (showHead ? `<div class="room-grp"><b>${g.label}</b><span class="c">${g.rooms.length} ห้อง</span></div>` : '') + roomCards(g.rooms)).join('');
+}
+function roomCards(list){
+  return `<div class="grid auto">${list.map(r => { const st = roomStatus(r), t = tenantOf(r.id);
     return `<div class="room-card st-${st}">
       <div class="top"><div><div class="room-no">${esc(r.number)}</div><div class="meta">${esc(r.type||'-')}${r.floor?' · ชั้น '+esc(r.floor):''}</div></div><span class="badge ${ROOM_ST[st].cls}">${ROOM_ST[st].label}</span></div>
       ${isMonthlyRoom(r) ? `<div class="price">${baht(r.price)} <span class="meta">/ เดือน${roomWater(r).mode==='flat'?' · น้ำเหมาจ่าย '+baht(roomWater(r).flat):''}</span></div>` : ''}
