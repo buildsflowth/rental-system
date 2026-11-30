@@ -343,6 +343,7 @@ body.is-staff [onclick^="delete"],body.is-staff [onclick^="unpay"],body.is-staff
 .inv-logo{width:50px;height:50px;border-radius:12px;background:var(--brown);color:#fff;display:grid;place-items:center;flex:none}
 .inv-logo svg.i{width:26px;height:26px}
 .inv-logo{overflow:hidden}
+.pay-sec{border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
 .inv-logo img{width:100%;height:100%;object-fit:cover;display:block}
 .inv-brand{font-size:22px;font-weight:700;color:var(--brown-dd);line-height:1.3}
 .inv-sub{font-size:12.5px;color:#7a6a5b;margin-top:2px;max-width:400px}
@@ -1669,7 +1670,7 @@ async function saveBill(){
 // PH = สถานะรูปในฟอร์มที่เปิดอยู่: {water:{orig, pending, removed}, elec:{...}}
 let PH = {water:{}, elec:{}};
 const PHOTO_CACHE = {};
-const PH_LABEL = {water:'มิเตอร์น้ำ', elec:'มิเตอร์ไฟ', slip:'หลักฐานการรับเงิน', receipt:'หลักฐานการจ่ายเงิน', idcard:'รูปบัตร'};
+const PH_LABEL = {water:'มิเตอร์น้ำ', elec:'มิเตอร์ไฟ', slip:'หลักฐานการรับเงิน', receipt:'หลักฐานการจ่ายเงิน', idcard:'รูปบัตร', sale:'สลิปการชำระเงิน'};
 function initPhotos(b){ PH = {water:{orig:(b && b.waterPhoto) || ''}, elec:{orig:(b && b.elecPhoto) || ''}}; }
 // หลักฐานการเงิน (สลิป/ใบเสร็จ) และรูปบัตรลูกค้ารายวัน: ทุกแพ็กเกจ (Google Sheet เก็บใน Drive ของลูกค้า)
 const PROOF_ON = true;
@@ -4029,6 +4030,7 @@ VIEWS.admin = () => {
       <div class="search">${ic('search')}<input placeholder="ค้นหาอีเมล / ชื่อ / เบอร์โทร" value="${esc(AD.q)}" oninput="AD.q=this.value;renderAdminList()"></div>
       <div class="grow"></div>
       <button class="btn" onclick="loadAdmin()">${ic('refresh')}รีเฟรช</button>
+      <button class="btn" onclick="openSales()">${ic('receipt')}รายการรับเงิน</button>
       <button class="btn btn-primary" onclick="openCustomerForm()">${ic('plus')}เพิ่มลูกค้า</button></div>
     <div class="chips" style="margin-bottom:16px">${tabs.map(([k,l,c]) => `<button class="chip ${AD.tab===k?'active':''}" onclick="AD.tab='${k}';render()">${l}<span class="c">${c}</span></button>`).join('')}</div>
     <div class="card" style="padding:8px 18px;margin-bottom:16px" id="adminList">${AD.loaded ? '' : emptyBox('refresh', 'กำลังโหลดรายชื่อลูกค้า…')}</div>
@@ -4038,7 +4040,7 @@ VIEWS.admin = () => {
 };
 AFTER.admin = () => { if(!AD.loaded) loadAdmin(); else renderAdminList(); };
 async function loadAdmin(){
-  try { const r = await call2(() => Supa.admin('list')); AD.users = r.users || []; AD.me = r.me; AD.config = r.config || {}; AD.loaded = true; if(cur === 'admin') render(); }
+  try { const r = await call2(() => Supa.admin('list')); AD.users = r.users || []; AD.sales = r.sales || []; AD.me = r.me; AD.config = r.config || {}; AD.loaded = true; if(cur === 'admin') render(); }
   catch(e){ const el = $('#adminList'); if(el) el.innerHTML = emptyBox('alert', 'โหลดรายชื่อไม่สำเร็จ: ' + esc(e.message || e), `<button class="btn btn-primary" onclick="loadAdmin()">ลองอีกครั้ง</button>`); }
 }
 async function call2(fn){ busy(true); try { return await fn(); } finally { busy(false); } }
@@ -4057,6 +4059,7 @@ function renderAdminList(){
         <div class="s">${u.is_admin ? 'บัญชีผู้ดูแล' : u.expires_at ? 'ใช้ได้ถึง ' + dateTH(u.expires_at) : 'ไม่มีวันหมดอายุ'}${u.plan && !u.is_admin ? ' · ' + esc(u.plan) : ''}${u.is_admin ? '' : ' · ' + BIZ_LABEL[u.biz_mode || 'both']} · ${u.rooms} ห้อง · เข้าใช้ล่าสุด ${u.last_sign_in_at ? dateTH(u.last_sign_in_at.slice(0, 10)) : 'ยังไม่เคย'}${u.note ? ' · ' + esc(u.note) : ''}</div></div>
       <div class="acts">${u.is_admin ? `<button class="btn btn-sm" onclick="openResetPw('${u.user_id}')">${ic('lock')}เปลี่ยนรหัส</button>` : `
         <button class="btn btn-sm btn-soft" onclick="openRenew('${u.user_id}')">${ic('calendar')}ต่ออายุ</button>
+        <button class="btn btn-sm" title="การชำระเงิน / ใบเสร็จ" onclick="openSales('${u.user_id}')">${ic('receipt')}ใบเสร็จ${salesOf(u.user_id).length ? ' ' + salesOf(u.user_id).length : ''}</button>
         <button class="btn-icon" title="แก้ไข" onclick="openCustomerForm('${u.user_id}')">${ic('edit')}</button>
         <button class="btn-icon" title="รีเซ็ตรหัสผ่าน" onclick="openResetPw('${u.user_id}')">${ic('lock')}</button>
         <button class="btn btn-sm" onclick="toggleActive('${u.user_id}')">${u.active ? 'ระงับ' : 'เปิดใช้'}</button>
@@ -4074,11 +4077,13 @@ function openCustomerForm(id){
       ${field('ชื่อลูกค้า / ชื่อหอพัก', `<input name="displayName" value="${esc(u ? u.display_name : '')}">`)}
       ${field('เบอร์โทร', `<input name="phone" type="tel" value="${esc(u ? u.phone : '')}">`)}
       ${field('รูปแบบการเช่า', `<select name="bizMode">${opts(Object.entries(BIZ_LABEL), (u && u.biz_mode) || 'both')}</select><div class="hint">ลูกค้าเห็นเฉพาะเมนูของแบบที่เลือก (เปลี่ยนภายหลังได้ ข้อมูลไม่หาย)</div>`, 'full')}
-      ${u ? '' : field('แพ็กเกจ', `<select name="plan" onchange="$('#cfExp').value=planDate(this.value, todayStr())">${PLANS.map(([k,l]) => `<option value="${k}" ${k==='1'?'selected':''}>${l}</option>`).join('')}</select>`) +
-        field('ใช้ได้ถึงวันที่', `<input name="expiresAt" id="cfExp" type="date" value="${planDate('1', todayStr())}"><div class="hint">เว้นว่าง = ไม่มีวันหมดอายุ</div>`)}
+      ${u ? '' : field('แพ็กเกจ', `<select name="plan" onchange="$('#cfExp').value=planDate(this.value, todayStr());$('#pyAmt').value=PLAN_PRICE[this.value]">${PLANS.map(([k,l]) => `<option value="${k}" ${k==='1'?'selected':''}>${l}</option>`).join('')}</select>`) +
+        field('ใช้ได้ถึงวันที่', `<input name="expiresAt" id="cfExp" type="date" value="${planDate('1', todayStr())}"><div class="hint">เว้นว่าง = ไม่มีวันหมดอายุ</div>`) +
+        `<div class="field full pay-sec"><b>การชำระเงิน</b></div>` + payFields(PLAN_PRICE['1'])}
       ${field('หมายเหตุ', `<input name="note" value="${esc(u ? u.note : '')}" placeholder="เช่น ชำระแล้ว 1,500 บาท">`, 'full')}
     </form>`,
     foot:`<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn btn-primary" id="cfSave" onclick="saveCustomer('${u ? u.user_id : ''}')">${ic('check')}${u ? 'บันทึก' : 'สร้างบัญชี'}</button>`});
+  if(!u) redrawPhoto('sale');
 }
 async function saveCustomer(id){
   const o = formObj($('#custForm'));
@@ -4088,23 +4093,33 @@ async function saveCustomer(id){
   }
   $('#cfSave').disabled = true;
   try {
-    if(id) await call2(() => Supa.admin('update', {userId:id, displayName:o.displayName, phone:o.phone, note:o.note, bizMode:o.bizMode}));
-    else await call2(() => Supa.admin('create', {email:o.email, password:o.password, displayName:o.displayName, phone:o.phone, note:o.note, bizMode:o.bizMode, expiresAt:o.expiresAt, plan:(PLANS.find(p => p[0] === o.plan) || [,''])[1]}));
+    if(id){
+      await call2(() => Supa.admin('update', {userId:id, displayName:o.displayName, phone:o.phone, note:o.note, bizMode:o.bizMode}));
+      await loadAdmin(); toast('บันทึกแล้ว'); closeModal(); return;
+    }
+    const plan = (PLANS.find(p => p[0] === o.plan) || [,''])[1];
+    const r = await call2(() => Supa.admin('create', {email:o.email, password:o.password, displayName:o.displayName, phone:o.phone, note:o.note, bizMode:o.bizMode, expiresAt:o.expiresAt, plan}));
+    // บัญชีสร้างแล้ว: บันทึกการชำระเงินต่อ (ถ้าพลาด บันทึกเพิ่มภายหลังได้ที่ปุ่มใบเสร็จของลูกค้า)
+    let sale = null;
+    if(n(o.amount) > 0){
+      try { sale = await recordSale({userId:r.userId, kind:'new', plan, amount:o.amount, paidAt:o.paidAt, method:o.method, expiresAt:o.expiresAt}); }
+      catch(e){ toast('สร้างบัญชีแล้ว แต่บันทึกการชำระเงินไม่สำเร็จ: ' + (e.message || e), 'bad'); }
+    }
     await loadAdmin();
-    if(id){ toast('บันทึกแล้ว'); closeModal(); }
-    else showCredentials(o.email, o.password, o.expiresAt);
+    showCredentials(o.email, o.password, o.expiresAt, sale);
   } catch(e){ toast(e.message || String(e), 'bad'); $('#cfSave').disabled = false; }
 }
 function credText(email, pw, exp){
   const link = location.href.split('#')[0].split('?')[0];
   return `ระบบ: ${S().systemName || 'ระบบจัดการห้องพัก'}\nลิงก์เข้าใช้งาน: ${link}\nอีเมล: ${email}\nรหัสผ่าน: ${pw}\n${exp ? 'ใช้งานได้ถึง: ' + dateTH(exp) : 'ไม่มีวันหมดอายุ'}\n(แนะนำให้เปลี่ยนรหัสผ่านที่เมนู ตั้งค่าระบบ → บัญชีผู้ใช้)`;
 }
-function showCredentials(email, pw, exp){
+function showCredentials(email, pw, exp, sale){
   const t = credText(email, pw, exp);
   openModal({title:'สร้างบัญชีเรียบร้อย', size:'sm',
     body:`<p class="sm muted" style="margin-top:0">ส่งข้อมูลนี้ให้ลูกค้า (รหัสผ่านจะไม่แสดงอีก)</p>
-      <textarea id="credBox" rows="7" readonly style="font-size:14px">${esc(t)}</textarea>`,
-    foot:`<button class="btn" onclick="closeModal()">ปิด</button><button class="btn btn-primary" onclick="copyText($('#credBox').value)">คัดลอกข้อความ</button>`});
+      <textarea id="credBox" rows="7" readonly style="font-size:14px">${esc(t)}</textarea>
+      ${sale ? `<p class="sm" style="margin-bottom:0">${ic('check')} บันทึกรับเงิน ${baht(sale.amount)} แล้ว · ใบเสร็จเลขที่ <b>${esc(sale.receipt_no)}</b> (คัดลอกข้อความก่อน แล้วค่อยเปิดใบเสร็จ)</p>` : ''}`,
+    foot:`<button class="btn" onclick="closeModal()">ปิด</button>${sale ? `<button class="btn" onclick="openSaleReceipt('${sale.id}')">${ic('receipt')}ใบเสร็จ</button>` : ''}<button class="btn btn-primary" onclick="copyText($('#credBox').value)">คัดลอกข้อความ</button>`});
 }
 async function copyText(t){
   try { await navigator.clipboard.writeText(t); toast('คัดลอกแล้ว'); }
@@ -4115,16 +4130,160 @@ function openRenew(id){
   const base = u.expires_at && u.expires_at >= todayStr() ? u.expires_at : todayStr();
   openModal({title:'ต่ออายุ · ' + (u.display_name || u.email), size:'sm',
     body:`<p class="sm muted" style="margin-top:0">ปัจจุบัน: ${u.expires_at ? 'ใช้ได้ถึง ' + dateTH(u.expires_at) : 'ไม่มีวันหมดอายุ'} — ต่อจาก ${dateTH(base)}</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${[['1','+1 เดือน'],['3','+3 เดือน'],['6','+6 เดือน'],['12','+1 ปี']].map(([m,l]) => `<button class="btn btn-sm" onclick="$('#rnDate').value=addMonths('${base}',${m});$('#rnDate').dataset.plan='ต่ออายุ ${l.slice(1)}';$('#rnDate').dataset.date=$('#rnDate').value">${l}</button>`).join('')}</div>
-      ${field('ใช้ได้ถึงวันที่', `<input id="rnDate" type="date" value="${addMonths(base, 1)}" data-plan="ต่ออายุ 1 เดือน" data-date="${addMonths(base, 1)}"><div class="hint">เว้นว่าง = ไม่มีวันหมดอายุ</div>`)}`,
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${[['1','+1 เดือน'],['3','+3 เดือน'],['6','+6 เดือน'],['12','+1 ปี']].map(([m,l]) => `<button class="btn btn-sm" onclick="$('#rnDate').value=addMonths('${base}',${m});$('#rnDate').dataset.plan='ต่ออายุ ${l.slice(1)}';$('#rnDate').dataset.date=$('#rnDate').value;$('#pyAmt').value=PLAN_PRICE['${m}']">${l}</button>`).join('')}</div>
+      <form id="rnForm" class="form-grid" onsubmit="return false">
+      ${field('ใช้ได้ถึงวันที่', `<input id="rnDate" type="date" value="${addMonths(base, 1)}" data-plan="ต่ออายุ 1 เดือน" data-date="${addMonths(base, 1)}"><div class="hint">เว้นว่าง = ไม่มีวันหมดอายุ</div>`, 'full')}
+      <div class="field full pay-sec"><b>การชำระเงิน</b></div>${payFields(PLAN_PRICE['1'])}</form>`,
     foot:`<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn btn-primary" id="rnSave" onclick="saveRenew('${id}')">${ic('check')}บันทึก</button>`});
+  redrawPhoto('sale');
 }
 async function saveRenew(id){
   $('#rnSave').disabled = true;
-  const d = $('#rnDate'), u = AD.users.find(x => x.user_id === id) || {};
+  const d = $('#rnDate'), u = AD.users.find(x => x.user_id === id) || {}, o = formObj($('#rnForm'));
   const plan = d.dataset.plan && d.value === d.dataset.date ? d.dataset.plan : 'ต่ออายุ ถึง ' + (d.value ? dateTH(d.value) : 'ไม่มีวันหมดอายุ');
-  try { await call2(() => Supa.admin('update', {userId:id, expiresAt:d.value, active:true, plan, renewedFrom:u.expires_at || ''})); toast('ต่ออายุแล้ว'); closeModal(); await loadAdmin(); }
+  try {
+    await call2(() => Supa.admin('update', {userId:id, expiresAt:d.value, active:true, plan, renewedFrom:u.expires_at || ''}));
+    let sale = null;
+    if(n(o.amount) > 0){
+      try { sale = await recordSale({userId:id, kind:'renew', plan, amount:o.amount, paidAt:o.paidAt, method:o.method, expiresAt:d.value}); }
+      catch(e){ toast('ต่ออายุแล้ว แต่บันทึกการชำระเงินไม่สำเร็จ: ' + (e.message || e), 'bad'); }
+    }
+    await loadAdmin();
+    if(sale){ toast('ต่ออายุแล้ว · ออกใบเสร็จ ' + sale.receipt_no); openSaleReceipt(sale.id); }
+    else { toast('ต่ออายุแล้ว'); closeModal(); }
+  }
   catch(e){ toast(e.message || String(e), 'bad'); $('#rnSave').disabled = false; }
+}
+
+/* ---------- การชำระเงินของลูกค้า + ใบเสร็จ (แอดมิน) ---------- */
+// ราคาตั้งต้นของแต่ละแพ็กเกจ (แก้ในช่องราคาได้ทุกครั้ง เช่น โปร 299)
+const PLAN_PRICE = {'1':149, '3':399, '6':789, '12':'', 'trial':0, 'none':''};
+const SALE_METHODS = ['โอนเงิน / พร้อมเพย์', 'เงินสด', 'อื่น ๆ'];
+function payFields(price){
+  initProof('sale', '');
+  return field('ราคา (บาท)', `<input name="amount" id="pyAmt" type="number" inputmode="decimal" min="0" step="0.01" value="${price}"><div class="hint">ใส่ราคา = บันทึกรับเงิน + ออกใบเสร็จ · ว่าง/0 = ไม่ออก</div>`)
+    + field('วันที่รับเงิน', `<input name="paidAt" type="date" value="${todayStr()}">`)
+    + field('ช่องทางชำระ', `<select name="method">${opts(SALE_METHODS.map(x => [x, x]), SALE_METHODS[0])}</select>`, 'full')
+    + `<div class="field full"><span>หลักฐานการชำระเงิน (ไม่บังคับ · สลิปโอน)</span>${photoBox('sale')}</div>`;
+}
+// ส่งข้อมูลรับเงิน (+ รูปสลิปที่เลือกไว้) ไปบันทึก คืนรายการที่ได้เลขที่ใบเสร็จแล้ว
+async function recordSale(d){
+  const p = PH.sale || {}, slip = p.pending || '';
+  const r = await call2(() => Supa.admin('sale', Object.assign({}, d, slip ? {slip} : {})));
+  if(slip) PHOTO_CACHE[r.sale.slip_path] = Promise.resolve(slip);
+  AD.sales = [r.sale].concat(AD.sales || []);
+  return r.sale;
+}
+const saleById = id => (AD.sales || []).find(s => s.id === id);
+const salesOf = uid => (AD.sales || []).filter(s => s.user_id === uid);
+function saleRow(s){
+  return `<div class="row" style="cursor:pointer" onclick="openSaleReceipt('${s.id}')">
+    <div class="main"><div class="t">${esc(s.receipt_no)} · ${esc(s.plan || (s.kind === 'renew' ? 'ต่ออายุ' : 'เปิดบัญชี'))}</div>
+      <div class="s">${esc(s.customer_name || s.email || '-')} · รับเงิน ${dateTH(s.paid_at)}${s.method ? ' · ' + esc(s.method) : ''}</div></div>
+    ${s.slip_path ? proofBtn(s.slip_path, 'ดูสลิป') : `<span class="badge b-muted">ไม่มีสลิป</span>`}
+    <div class="amt">${baht(s.amount)}</div></div>`;
+}
+// ประวัติรับเงินของลูกค้า 1 ราย (หรือทั้งหมดเมื่อไม่ส่ง uid)
+function openSales(uid){
+  const u = uid ? AD.users.find(x => x.user_id === uid) : null;
+  const list = uid ? salesOf(uid) : (AD.sales || []);
+  const m = thisMonth(), mSum = sum(list.filter(s => String(s.paid_at).slice(0, 7) === m), s => n(s.amount));
+  openModal({title: u ? 'การชำระเงิน · ' + (u.display_name || u.email) : 'รายการรับเงินทั้งหมด',
+    body:`<div class="grid g2" style="margin-bottom:14px">${statCard('wallet', 'รับเงินเดือนนี้', baht(mSum), monthTH(m))}${statCard('receipt', 'รวมทั้งหมด', baht(sum(list, s => n(s.amount))), list.length + ' ใบเสร็จ')}</div>
+      ${list.length ? `<div class="list">${list.map(saleRow).join('')}</div>` : emptyBox('receipt', 'ยังไม่มีการบันทึกรับเงิน')}`,
+    foot:`<button class="btn" onclick="closeModal()">ปิด</button>${u ? `<button class="btn btn-primary" onclick="openSaleForm('${uid}')">${ic('plus')}บันทึกรับเงิน</button>` : ''}`});
+}
+// บันทึกรับเงินเพิ่มเอง (เช่น ลืมบันทึกตอนเปิดบัญชี) ไม่เปลี่ยนวันหมดอายุ
+function openSaleForm(uid){
+  const u = AD.users.find(x => x.user_id === uid); if(!u) return;
+  openModal({title:'บันทึกรับเงิน · ' + (u.display_name || u.email), size:'sm',
+    body:`<form id="saleForm" class="form-grid" onsubmit="return false">
+      ${field('รายการ', `<input name="plan" value="${esc(u.plan || '')}" placeholder="เช่น 3 เดือน / ต่ออายุ 1 เดือน">`, 'full')}
+      ${field('ใช้ได้ถึงวันที่ (แสดงบนใบเสร็จ)', `<input name="expiresAt" type="date" value="${u.expires_at || ''}">`, 'full')}
+      ${payFields('')}</form><div class="hint">ไม่เปลี่ยนวันหมดอายุของบัญชี (ต่ออายุใช้ปุ่ม "ต่ออายุ")</div>`,
+    foot:`<button class="btn" onclick="openSales('${uid}')">กลับ</button><button class="btn btn-primary" id="sfSave" onclick="saveSaleForm('${uid}')">${ic('check')}บันทึก + ออกใบเสร็จ</button>`});
+  redrawPhoto('sale');
+}
+async function saveSaleForm(uid){
+  const o = formObj($('#saleForm'));
+  if(!(n(o.amount) > 0)) return toast('กรุณาใส่ราคา', 'bad');
+  $('#sfSave').disabled = true;
+  try { const s = await recordSale({userId:uid, kind:'new', plan:o.plan, amount:o.amount, paidAt:o.paidAt, method:o.method, expiresAt:o.expiresAt}); renderAdminList(); openSaleReceipt(s.id); }
+  catch(e){ toast(e.message || String(e), 'bad'); $('#sfSave').disabled = false; }
+}
+function saleReceiptHTML(x){
+  const s = S(), exp = x.expires_at ? 'ใช้งานได้ถึง ' + dateTH(x.expires_at) : '';
+  const item = (x.kind === 'renew' ? 'ต่ออายุ' : 'ค่าบริการ') + 'ระบบจัดการห้องพัก (สมาชิกออนไลน์)';
+  return `<div class="invoice" id="invoice">
+    <div class="inv-top">
+      <div class="inv-org"><div class="inv-logo">${invLogo(s)}</div><div><div class="inv-brand">${esc(s.systemName || VENDOR.name)}</div><div class="inv-sub">${esc(s.address || '')}${s.phone ? '<br>โทร ' + esc(s.phone) : ''}${s.address || s.phone ? '<br>' : ''}LINE ${esc(VENDOR.line)}</div></div></div>
+      <div class="inv-doc"><div class="inv-type">ใบเสร็จรับเงิน</div><div class="inv-type-en">RECEIPT</div></div>
+    </div>
+    <div class="inv-meta">
+      <div class="inv-box"><div class="k">ลูกค้า</div><div class="v">${esc(x.customer_name || '-')}</div>
+        <div class="k" style="margin-top:6px">อีเมลเข้าระบบ</div><div class="v" style="font-size:15px">${esc(x.email || '-')}</div>${x.phone ? `<div class="k" style="margin-top:6px">โทร</div><div class="v" style="font-size:15px">${esc(x.phone)}</div>` : ''}</div>
+      <div class="inv-box"><table class="inv-kv">
+        <tr><td>เลขที่ใบเสร็จ</td><td>${esc(x.receipt_no)}</td></tr>
+        <tr><td>วันที่รับเงิน</td><td>${dateFullTH(x.paid_at, x.created_at, 1)}</td></tr>
+        <tr><td>ช่องทาง</td><td>${esc(x.method || '-')}</td></tr>
+        ${exp ? `<tr><td>ระยะเวลาใช้งาน</td><td>${exp}</td></tr>` : ''}
+      </table></div>
+    </div>
+    <table class="inv-tbl"><thead><tr><th>#</th><th>รายการ</th><th>รายละเอียด</th><th class="r">จำนวนเงิน (บาท)</th></tr></thead><tbody>
+      <tr><td>1</td><td>${item}</td><td class="d">${esc(x.plan || '')}${x.plan && exp ? ' · ' : ''}${exp}</td><td class="r">${fmt(x.amount)}</td></tr>
+    </tbody></table>
+    <div class="inv-total"><span>รวมเงินที่ได้รับทั้งสิ้น</span><span class="v">${baht(x.amount)}</span></div>
+    <div class="inv-words">(${bahtText(x.amount)})</div>
+    <div class="inv-row"><div class="inv-pay" style="justify-content:space-between"><div><div class="ttl">ได้รับชำระเงินเรียบร้อยแล้ว</div><div class="kv"><span class="k">วันที่ชำระ</span><b>${dateTH(x.paid_at)}</b><span class="k">ช่องทาง</span><b>${esc(x.method || '-')}</b><span class="k">จำนวนเงิน</span><b>${baht(x.amount)}</b></div></div>
+      <div class="stamp">ชำระแล้ว<small>PAID</small></div></div></div>
+    ${x.note ? `<div class="inv-note"><b>หมายเหตุ:</b> ${esc(x.note)}</div>` : ''}
+    <div class="inv-note">ขอบคุณที่ใช้บริการค่ะ</div>
+    <div class="inv-sign">
+      <div><div class="line">${s.signImage && (s.signMode || 'all') !== 'none' ? `<img class="sig-img" src="${s.signImage}" alt="">` : ''}</div>ผู้รับเงิน<br><small>(${esc(s.ownerName || '..............................')})</small></div>
+      <div><div class="line"></div>ผู้ชำระเงิน<br><small>(${esc(x.customer_name || '..............................')})</small></div>
+    </div>
+    <div class="inv-foot">${esc(s.systemName || VENDOR.name)} · LINE ${esc(VENDOR.line)}</div>
+  </div>`;
+}
+function openSaleReceipt(id){
+  const x = saleById(id); if(!x) return toast('ไม่พบรายการ', 'bad');
+  setTimeout(fitInvoice, 0);
+  const slip = `<div class="proof-bar">${x.slip_path
+      ? `<img data-photo="${esc(x.slip_path)}" alt="สลิป" onclick="viewPhoto(this.src)"><div class="grow"><b>หลักฐานการชำระเงิน</b><div class="sm muted">แสดงเฉพาะแอดมิน ไม่พิมพ์ลงใบเสร็จ</div></div><button class="btn btn-sm" onclick="openSaleSlip('${id}')">${ic('edit')}เปลี่ยน</button>`
+      : `<div class="grow"><b>ยังไม่มีหลักฐานการชำระเงิน</b><div class="sm muted">แนบสลิปโอนไว้ดูย้อนหลังได้</div></div><button class="btn btn-sm" onclick="openSaleSlip('${id}')">${ic('camera')}แนบสลิป</button>`}</div>`;
+  if(x.slip_path) setTimeout(() => hydratePhotos($('.proof-bar')), 0);
+  openModal({title:'ใบเสร็จ ' + x.receipt_no, size:'xl', body: slip + `<div class="inv-stage" id="invStage"><div class="inv-scale" id="invScale">${saleReceiptHTML(x)}</div></div>`,
+    foot:`<button class="btn btn-danger btn-sm" onclick="deleteSale('${id}')">${ic('trash')}ลบ</button>
+      ${x.user_id ? `<button class="btn btn-sm" onclick="openSales('${x.user_id}')">ประวัติลูกค้า</button>` : ''}
+      <div style="flex:1"></div>
+      ${HOSTED ? '' : `<button class="btn" onclick="window.print()">${ic('print')}พิมพ์</button>`}
+      <button class="btn btn-primary" id="imgBtn" onclick="invoiceImage('', '${esc(x.receipt_no)}', &quot;openSaleReceipt('${id}')&quot;)">${ic('share')}บันทึกรูป/ส่ง</button>`});
+}
+function openSaleSlip(id){
+  const x = saleById(id); if(!x) return;
+  initProof('sale', x.slip_path || '');
+  openModal({title:'สลิปการชำระเงิน · ' + x.receipt_no, size:'sm',
+    body:`<div class="bill-info"><div><div class="k">${esc(x.customer_name || x.email || '')}</div><div class="v">${esc(x.plan || '')}</div></div><div><div class="k">รับเงิน</div><div class="v" style="font-size:20px">${baht(x.amount)}</div></div></div>
+      <div class="field full"><span>หลักฐานการชำระเงิน</span>${photoBox('sale')}</div>`,
+    foot:`<button class="btn" onclick="openSaleReceipt('${id}')">ยกเลิก</button><button class="btn btn-primary" id="ssBtn" onclick="saveSaleSlip('${id}')">${ic('check')}บันทึก</button>`});
+  redrawPhoto('sale');
+}
+async function saveSaleSlip(id){
+  const p = PH.sale || {};
+  if(!p.pending && !p.removed) return openSaleReceipt(id);
+  $('#ssBtn').disabled = true;
+  try {
+    const r = await call2(() => Supa.admin('sale-edit', {id, slip: p.pending || ''}));
+    if(p.pending) PHOTO_CACHE[r.sale.slip_path] = Promise.resolve(p.pending);
+    AD.sales = AD.sales.map(s => s.id === id ? r.sale : s);
+    toast('บันทึกสลิปแล้ว'); openSaleReceipt(id);
+  } catch(e){ toast(e.message || String(e), 'bad'); $('#ssBtn').disabled = false; }
+}
+async function deleteSale(id){
+  const x = saleById(id); if(!x) return;
+  if(!await confirmBox(`ลบใบเสร็จ <b>${esc(x.receipt_no)}</b> (${baht(x.amount)})?<br>ลบแล้วกู้คืนไม่ได้ (บัญชีลูกค้าและวันหมดอายุไม่เปลี่ยน)`, {danger:true, yes:'ลบใบเสร็จ'})) return;
+  try { await call2(() => Supa.admin('sale-delete', {id})); AD.sales = AD.sales.filter(s => s.id !== id); toast('ลบแล้ว'); closeModal(); renderAdminList(); }
+  catch(e){ toast(e.message || String(e), 'bad'); }
 }
 function openResetPw(id){
   const u = AD.users.find(x => x.user_id === id); if(!u) return;
