@@ -631,6 +631,14 @@ const TH_MS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม
 const monthTH = m => { if(!m) return '-'; const [y,mo] = String(m).split('-').map(Number); return mo ? TH_M[mo-1]+' '+(y+543) : m; };
 const monthShortTH = m => { if(!m) return '-'; const [y,mo] = String(m).split('-').map(Number); return mo ? TH_MS[mo-1]+' '+String(y+543).slice(-2) : m; };
 const dateTH = d => { if(!d) return '-'; const [y,m,dd] = String(d).slice(0,10).split('-').map(Number); return m ? dd+' '+TH_MS[m-1]+' '+(y+543) : d; };
+// วันที่แบบเต็ม: "วันจันทร์ที่ 30 พฤศจิกายน 2569 เวลา 14:05 น." (ใส่เวลาเมื่อรู้เวลาที่บันทึก และตรงกับวันเดียวกัน)
+const TH_D = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+const dateFullTH = (d, at, br) => {
+  if(!d) return '-'; const ds = String(d).slice(0,10), [y,m,dd] = ds.split('-').map(Number); if(!m) return d;
+  let t = ''; const x = at ? new Date(at) : null;
+  if(x && !isNaN(x) && x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate()) === ds) t = (br ? '<br>' : ' ') + 'เวลา ' + pad(x.getHours()) + ':' + pad(x.getMinutes()) + (br ? '&nbsp;' : ' ') + 'น.';
+  return 'วัน' + TH_D[new Date(y, m-1, dd).getDay()] + 'ที่ ' + dd + ' ' + TH_M[m-1] + ' ' + (y+543) + t;
+};
 const addDays2 = (d, k) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + k); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
 const daysUntil = d => Math.round((new Date(d+'T00:00:00') - new Date(todayStr()+'T00:00:00'))/864e5);
 const sum = (arr, f) => arr.reduce((s,x) => s + n(typeof f==='function' ? f(x) : x[f]), 0);
@@ -1833,7 +1841,7 @@ function invoiceHTML(b){
         ${mi ? `<tr><td>วันที่เข้าพัก</td><td>${dateTH(b.moveInDate)}</td></tr>` : `<tr><td>รอบบิล</td><td>${monthTH(b.month)}</td></tr>`}
         <tr><td>วันที่ออกบิล</td><td>${dateTH((b.createdAt||todayStr()).slice(0,10))}</td></tr>
         <tr><td>ครบกำหนดชำระ</td><td>${dateTH(b.dueDate)}</td></tr>
-        ${paid?`<tr><td>วันที่ชำระ</td><td>${dateTH(b.paidDate)}${b.paidMethod?' ('+esc(b.paidMethod)+')':''}</td></tr>`:''}
+        ${paid?`<tr><td>วันที่ชำระ</td><td>${dateFullTH(b.paidDate, b.updatedAt, 1)}${b.paidMethod?' ('+esc(b.paidMethod)+')':''}</td></tr>`:''}
       </table></div>
     </div>
     <table class="inv-tbl"><thead><tr><th>#</th><th>รายการ</th><th>รายละเอียด</th><th class="r">จำนวนเงิน (บาท)</th></tr></thead><tbody>
@@ -3210,7 +3218,7 @@ function stayDocHTML(s){
         <tr><td>เช็กอิน</td><td>${dateTH(s.checkIn)} ${DS().cin}</td></tr>
         <tr><td>เช็กเอาต์</td><td>${dateTH(s.checkOut)} ${DS().cout}</td></tr>
         <tr><td>จำนวน</td><td>${nightsN(s.checkIn, s.checkOut)} คืน${n(s.guests) ? ' · ' + esc(s.guests) + ' คน' : ''}</td></tr>
-        ${out ? `<tr><td>วันที่ออกใบเสร็จ</td><td>${dateTH(s.closedAt || todayStr())}</td></tr>` : ''}
+        ${out ? `<tr><td>วันที่ออกใบเสร็จ</td><td>${dateFullTH(s.closedAt || todayStr(), (m.pays.map(p => p.at).filter(Boolean).sort().pop()) || s.updatedAt, 1)}</td></tr>` : ''}
       </table></div>
     </div>
     <table class="inv-tbl"><thead><tr><th>#</th><th>รายการ</th><th>รายละเอียด</th><th class="r">จำนวนเงิน (บาท)</th></tr></thead><tbody>
