@@ -1148,6 +1148,9 @@ const Supa = (() => {
     async apiSave(pin, name, obj){
       await need(); const t = table(name);
       obj = Object.assign({}, obj); if(!obj.id) obj.id = newId();
+      // รายการที่มีอยู่แล้ว: แก้เฉพาะช่องที่ส่งมา (upsert บางช่องจะชน not-null เช่น stays.room_id ตอนเช็กอิน/เช็กเอาต์)
+      if((DB[KEY[name]] || []).some(x => x.id === obj.id))
+        return fromRow(chk(await client().from(t).update(toRow(name, obj)).eq('id', obj.id).select().single()));
       return fromRow(chk(await client().from(t).upsert(toRow(name, obj)).select().single()));
     },
     async apiSaveMany(pin, name, list){
