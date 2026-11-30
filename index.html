@@ -465,7 +465,14 @@ img.ph-missing{opacity:.3}
 .stay-box{background:var(--egg);border-radius:12px;padding:12px 14px}
 .hold-line{display:flex;align-items:center;gap:8px;padding:4px 0}
 .hold-line .nm{flex:1}
+.hold-line input[type=checkbox]{width:18px;min-height:18px;flex:none}
 .hold-line input[type=number]{width:110px}
+.fee-line{flex-wrap:wrap;border-bottom:1px solid var(--line, #eee)}
+.fee-line .nm{min-width:0;overflow-wrap:anywhere}
+.fee-line .fee-in{display:flex;align-items:center;gap:6px}
+.fee-line .fee-in input[type=number]{width:96px}
+.fee-line .fee-in input[type=number].q{width:56px}
+@media (max-width:600px){.fee-line .fee-in{flex-basis:100%;padding-left:28px}}
 .ed-row{display:grid;grid-template-columns:1fr 110px 36px;gap:6px;margin-bottom:6px;align-items:center}
 .ed-row.c4{grid-template-columns:1fr 110px 120px 36px}
 .ed-row.ss{grid-template-columns:1.2fr 1fr 1fr 100px 36px}
@@ -3088,7 +3095,7 @@ function openCheckout(id){
     body:`<form id="coForm" class="form-grid" onsubmit="return false" oninput="coCalc()" onchange="coCalc()">
       ${early ? `<label class="switch-line full"><input type="checkbox" name="trim">ไม่คิดค่าห้อง ${nightsN(t, s.checkOut)} คืนที่ไม่ได้พัก (ออกก่อนกำหนด)</label><div class="hint full" style="margin-top:-6px">ห้องจะว่างให้จองได้ตั้งแต่คืนนี้</div>` : ''}
       <div class="full"><div style="font-weight:600;margin-bottom:2px">รายการหัก / ค่าปรับ (ติ๊กถ้ามี)</div>
-        ${fees.map((x, i) => `<label class="hold-line"><input type="checkbox" name="f${i}"><span class="nm">${esc(x.name)}</span><input type="number" name="fq${i}" value="1" min="1" style="width:64px" title="จำนวน"><input type="number" inputmode="decimal" name="fa${i}" value="${esc(x.amount)}"></label>`).join('') || '<div class="hint">ยังไม่ได้ตั้งรายการหัก (ตั้งได้ที่ ตั้งค่าระบบ → ตั้งค่ารายวัน)</div>'}
+        ${fees.map((x, i) => `<label class="hold-line fee-line"><input type="checkbox" name="f${i}"><span class="nm">${esc(x.name)}</span><span class="fee-in"><span class="sm muted">จำนวน</span><input type="number" class="q" name="fq${i}" value="1" min="1" title="จำนวน"><span class="sm muted">ราคา</span><input type="number" inputmode="decimal" name="fa${i}" value="${esc(x.amount)}" title="ราคาต่อหน่วย (บาท)"></span></label>`).join('') || '<div class="hint">ยังไม่ได้ตั้งรายการหัก (ตั้งได้ที่ ตั้งค่าระบบ → ตั้งค่ารายวัน)</div>'}
         <div class="ed-row" style="margin-top:6px"><input name="cname" placeholder="รายการอื่น (พิมพ์เอง)"><input type="number" inputmode="decimal" name="camt" placeholder="บาท"><span></span></div></div>
       <div class="full" id="coSum"></div>
       ${field('ช่องทางรับ/คืนเงิน', `<select name="method">${opts(PAY_METHODS)}</select>`)}
