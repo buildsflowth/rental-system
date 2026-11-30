@@ -631,13 +631,12 @@ const TH_MS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','ม
 const monthTH = m => { if(!m) return '-'; const [y,mo] = String(m).split('-').map(Number); return mo ? TH_M[mo-1]+' '+(y+543) : m; };
 const monthShortTH = m => { if(!m) return '-'; const [y,mo] = String(m).split('-').map(Number); return mo ? TH_MS[mo-1]+' '+String(y+543).slice(-2) : m; };
 const dateTH = d => { if(!d) return '-'; const [y,m,dd] = String(d).slice(0,10).split('-').map(Number); return m ? dd+' '+TH_MS[m-1]+' '+(y+543) : d; };
-// วันที่แบบเต็ม: "วันจันทร์ที่ 30 พฤศจิกายน 2569 เวลา 14:05 น." (ใส่เวลาเมื่อรู้เวลาที่บันทึก และตรงกับวันเดียวกัน)
-const TH_D = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+// วันที่แบบเต็ม: "30 พฤศจิกายน 2569 เวลา 14:05 น." (ใส่เวลาเมื่อรู้เวลาที่บันทึก และตรงกับวันเดียวกัน)
 const dateFullTH = (d, at, br) => {
   if(!d) return '-'; const ds = String(d).slice(0,10), [y,m,dd] = ds.split('-').map(Number); if(!m) return d;
   let t = ''; const x = at ? new Date(at) : null;
   if(x && !isNaN(x) && x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate()) === ds) t = (br ? '<br>' : ' ') + 'เวลา ' + pad(x.getHours()) + ':' + pad(x.getMinutes()) + (br ? '&nbsp;' : ' ') + 'น.';
-  return 'วัน' + TH_D[new Date(y, m-1, dd).getDay()] + 'ที่ ' + dd + ' ' + TH_M[m-1] + ' ' + (y+543) + t;
+  return dd + ' ' + TH_M[m-1] + ' ' + (y+543) + t;
 };
 const addDays2 = (d, k) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + k); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
 const daysUntil = d => Math.round((new Date(d+'T00:00:00') - new Date(todayStr()+'T00:00:00'))/864e5);
