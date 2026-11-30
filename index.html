@@ -691,7 +691,13 @@ const LIVE = IS_GAS || IS_SUPA;                           // ใช้งาน�
 // ผู้ดูแลหอพัก + แจ้งเตือนในแอป: เฉพาะแพ็กเกจ A (สมาชิกออนไลน์)
 const STAFF_ON = IS_SUPA && !SELF_HOST;
 // ห้องพักรายวัน: ทุกแพ็กเกจ (A สมาชิกออนไลน์ · B Google Sheet · C ระบบส่วนตัว) + โหมดทดลอง
-const DAILY_ON = true;
+let DAILY_ON = true;
+// รูปแบบการเช่าที่ผู้ขายกำหนดให้ลูกค้า: both = รายวัน + รายเดือน · daily = รายวันอย่างเดียว · monthly = รายเดือนอย่างเดียว
+// A: แอดมินเลือกในหน้าจัดการลูกค้า · B: ค่า BIZ_MODE ใน Code.gs · C: bizMode ใน config.js · ทดลอง: ?demo=1&mode=daily
+let BIZ = 'both';
+const MONTHLY_ON = () => BIZ !== 'daily';
+const BIZ_LABEL = {both:'รายวัน + รายเดือน', daily:'รายวันอย่างเดียว', monthly:'รายเดือนอย่างเดียว'};
+function setBiz(m){ BIZ = m === 'daily' || m === 'monthly' ? m : 'both'; DAILY_ON = BIZ !== 'monthly'; document.body.dataset.biz = BIZ; }
 const MAX_STAFF = 2;
 let ME = {staff:false, uid:'', ownerId:'', name:'', canExp:true, canRep:true, canDisc:true};   // ผู้ใช้ที่เข้าระบบอยู่
 let STAFF = [];                                                                       // ผู้ดูแลทั้งหมดของหอนี้ (ใช้แสดงชื่อ "บันทึกโดย")
@@ -1307,9 +1313,11 @@ function renderNav(){
         `<a class="${cur===p.id?'active':''}" onclick="go('${p.id}')">${ic(p.icon)}<span>${p.label}</span>${badge(p.id)}</a>`).join('') +
       `</div></div></div>`; }).join('') +
     (window.PWA ? `<a class="pwa-install" onclick="closeDrawer();PWA.install()">${ic('download')}<span>ติดตั้งแอปลงเครื่อง</span></a>` : '');
-  $('#bottomNav').innerHTML = BOTTOM.map(id => { const p = PAGES.find(x => x.id === id);
-    return `<a class="${cur===id?'active':''}" onclick="go('${id}')">${ic(p.icon)}<span>${p.label.replace('จัดการ','').replace('ข้อมูล','')}</span></a>`; }).join('') +
-    `<a class="${BOTTOM.includes(cur)?'':'active'}" onclick="openDrawer()">${ic('menu')}<span>เมนูอื่น</span></a>`;
+  const bot = BIZ === 'daily' ? ['dashboard','calendar','stays','rooms'] : BOTTOM;
+  const SHORT = {calendar:'ปฏิทิน', stays:'การจอง'};
+  $('#bottomNav').innerHTML = bot.map(id => { const p = PAGES.find(x => x.id === id);
+    return `<a class="${cur===id?'active':''}" onclick="go('${id}')">${ic(p.icon)}<span>${SHORT[id] || p.label.replace('จัดการ','').replace('ข้อมูล','')}</span></a>`; }).join('') +
+    `<a class="${bot.includes(cur)?'':'active'}" onclick="openDrawer()">${ic('menu')}<span>เมนูอื่น</span></a>`;
   $('#sideFoot').innerHTML = IS_GAS ? 'เชื่อมต่อ Google Sheet แล้ว' : IS_SUPA ? 'เชื่อมต่อ Supabase แล้ว' : 'โหมดทดลอง (Local)';
 }
 // หมวดที่ผู้ใช้กดพับ: จำไว้เฉพาะระหว่างใช้งาน เข้าสู่ระบบใหม่/เปิดแอปใหม่ = กางทุกหมวด
@@ -1438,6 +1446,7 @@ VIEWS.dashboard = () => {
   const expiring = DB.tenants.filter(t => t.status !== 'moved' && t.endDate && daysUntil(t.endDate) <= 45).sort((a,b) => a.endDate.localeCompare(b.endDate));
   const repairs = DB.repairs.filter(r => r.status !== 'done');
   const dCash = hasDaily() || DB.stays.length ? sum(DB.stays, s => stayCash(s, m + '-01', m + '-31')) : 0;
+  if(BIZ === 'daily') return dailyOnlyDash(rooms, m, repairs);
   const tile = r => { const st = roomStatus(r), t = tenantOf(r.id), b = billOf(r.id, m), bs = billState(b);
     if(isDailyRoom(r) && !t){ const ns = nightState(r, todayStr()), s = ns.stay, c = s ? (s.status === 'in' ? 'occupied' : 'reserved') : ns.k === 'maint' ? 'maintenance' : 'vacant';
       return `<button class="tile ${c}" onclick="${s ? `openStay('${s.id}')` : `openStayForm('${r.id}')`}"><div class="no">${esc(r.number)} <span style="font-size:11px" title="ห้องรายวัน">🛏️</span></div><div class="nm">${s ? esc(s.guestName) : ns.k === 'maint' ? 'ปิดปรับปรุง' : r.cleanStatus === 'dirty' ? 'รอทำความสะอาด' : 'ว่างคืนนี้'}</div></button>`; }
@@ -1477,12 +1486,43 @@ VIEWS.dashboard = () => {
     </div>
   </div>`;
 };
+// ภาพรวมของลูกค้าที่ใช้ "รายวันอย่างเดียว": ไม่มีบิล/ผู้เช่ารายเดือน
+function dailyOnlyDash(rooms, m, repairs){
+  const t = todayStr();
+  const cashM = sum(DB.stays, s => stayCash(s, m + '-01', m + '-31'));
+  const cashT = sum(DB.stays, s => stayCash(s, t, t));
+  const inh = DB.stays.filter(s => s.status === 'in').length;
+  const free = rooms.filter(r => nightState(r, t).k === 'free').length;
+  const nights = DB.stays.filter(s => stayActive(s) && s.checkIn.slice(0, 7) <= m && s.checkOut.slice(0, 7) >= m).length;
+  const tile = r => { const ns = nightState(r, t), s = ns.stay, c = s ? (s.status === 'in' ? 'occupied' : 'reserved') : ns.k === 'maint' ? 'maintenance' : 'vacant';
+    return `<button class="tile ${c}" onclick="${s ? `openStay('${s.id}')` : `openStayForm('${r.id}')`}"><div class="no">${esc(r.number)}</div><div class="nm">${s ? esc(s.guestName) : ns.k === 'maint' ? 'ปิดปรับปรุง' : r.cleanStatus === 'dirty' ? 'รอทำความสะอาด' : 'ว่างคืนนี้'}</div></button>`; };
+  return `<div class="stack">
+    <div class="grid g4">
+      ${statCard('door','ห้องทั้งหมด', rooms.length, `พักอยู่ ${inh} · ว่างคืนนี้ ${free}`)}
+      ${statCard('users','เข้าพักคืนนี้', rooms.length ? Math.round((rooms.length - free) / rooms.length * 100) + '%' : '0%', `${rooms.length - free} จาก ${rooms.length} ห้อง`)}
+      ${statCard('wallet','รับเงินเดือนนี้', baht(cashM), monthTH(m))}
+      ${statCard('coins','รับเงินวันนี้', baht(cashT), `การจองเดือนนี้ ${nights} รายการ`)}
+    </div>
+    ${dailyDash()}
+    <div class="grid g2" style="align-items:start">
+      <div class="card"><h3>${ic('door')}ผังห้องพัก คืนนี้</h3><div class="tiles">${rooms.map(tile).join('')}</div>
+        <div class="legend"><span><i style="background:var(--egg);border:1px solid var(--beige-2)"></i>พักอยู่</span><span><i style="background:var(--ok-bg)"></i>ว่าง</span><span><i style="background:var(--info-bg)"></i>จองแล้ว</span><span><i style="background:var(--warn-bg)"></i>ปรับปรุง</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn btn-primary" onclick="openStayForm()">${ic('plus')}จองใหม่</button><button class="btn" onclick="go('calendar')">${ic('calendar')}ปฏิทินห้องว่าง</button></div>
+      </div>
+      <div class="stack">
+        ${repairs.length ? `<div class="card"><h3>${ic('tool')}งานซ่อมค้างอยู่</h3><div class="list">${repairs.map(r => `<div class="row"><div class="main"><div class="t">${esc(r.title)}</div><div class="s">${roomLabel(r.roomId)} · แจ้ง ${dateTH(r.date)}</div></div><span class="badge ${(REP_ST[r.status]||{}).cls||'b-muted'}">${(REP_ST[r.status]||{}).label||esc(r.status)}</span></div>`).join('')}</div></div>`
+          : `<div class="card">${emptyBox('check', 'ไม่มีงานซ่อมค้าง')}</div>`}
+      </div>
+    </div>
+  </div>`;
+}
 function statCard(icon, lbl, val, sub){ return `<div class="card stat"><div class="lbl"><span class="dot">${ic(icon)}</span>${lbl}</div><div class="val">${val}</div><div class="sub">${sub||''}</div></div>`; }
 function welcomeCard(){
   return `<div class="card welcome"><h2>ยินดีต้อนรับสู่ ${esc(S().systemName||'ระบบจัดการห้องพัก')}</h2><div style="opacity:.85">เริ่มต้นใช้งานได้ใน 4 ขั้นตอนง่าย ๆ</div>
     <div class="steps">
       <button onclick="editSystemName()"><b>1. ตั้งชื่อระบบ</b><span class="sm">ชื่อหอพัก/อพาร์ตเมนต์</span></button>
-      <button onclick="go('settings')"><b>2. ตั้งค่าน้ำ-ไฟ</b><span class="sm">อัตราต่อหน่วย วันครบกำหนด</span></button>
+      ${BIZ === 'daily' ? `<button onclick="openDailySettings()"><b>2. ตั้งค่ารายวัน</b><span class="sm">เวลาเข้า-ออก มัดจำ ราคาสุดสัปดาห์</span></button>`
+        : `<button onclick="go('settings')"><b>2. ตั้งค่าน้ำ-ไฟ</b><span class="sm">อัตราต่อหน่วย วันครบกำหนด</span></button>`}
       <button onclick="go('rooms');setTimeout(openBulkRooms,50)"><b>3. เพิ่มห้องพัก</b><span class="sm">เพิ่มทีละหลายห้องได้</span></button>
       <button onclick="go('payment')"><b>4. ตั้งบัญชีรับเงิน</b><span class="sm">แนบ QR และเลขบัญชี</span></button>
     </div></div>`;
@@ -1997,14 +2037,15 @@ function roomCards(list){
 }
 const ROOM_TYPES = ['ห้องพัดลม','ห้องแอร์','ห้องสตูดิโอ','1 ห้องนอน','2 ห้องนอน','บ้านเช่า'];
 function openRoomForm(id){
-  const r = id ? roomById(id) : {number:'', floor:'', type:'', price:'', status:'vacant', note:'', rentMode:'monthly'};
+  const r = id ? roomById(id) : {number:'', floor:'', type:'', price:'', status:'vacant', note:'', rentMode: BIZ === 'daily' ? 'daily' : 'monthly'};
   const occ = id && tenantOf(id), mode = rentMode(r), lockP = ME.staff ? 'disabled title="เฉพาะเจ้าของหอแก้ราคาได้"' : '';
   openModal({title: id ? 'แก้ไขห้อง ' + r.number : 'เพิ่มห้องพัก',
     body:`<form id="roomForm" class="form-grid rm-${mode}" onsubmit="return false">
       ${field('เลขห้อง <span class="req">*</span>', txtIn('number', r.number, 'placeholder="เช่น 101" required'))}
       ${field('ชั้น', txtIn('floor', r.floor))}
       ${field('ประเภทห้อง', txtIn('type', r.type, 'list="roomTypes" placeholder="เลือกหรือพิมพ์"') + `<datalist id="roomTypes">${ROOM_TYPES.map(x=>`<option value="${x}">`).join('')}</datalist>`)}
-      ${DAILY_ON ? field('ให้เช่าแบบ', `<select name="rentMode" ${lockP} onchange="this.form.className='form-grid rm-'+this.value">${opts(Object.entries(RENT_MODE), mode)}</select>`) : ''}
+      ${BIZ === 'daily' ? '<input type="hidden" name="rentMode" value="daily">'
+        : DAILY_ON ? field('ให้เช่าแบบ', `<select name="rentMode" ${lockP} onchange="this.form.className='form-grid rm-'+this.value">${opts(Object.entries(RENT_MODE), mode)}</select>`) : ''}
       ${field('ค่าเช่า/เดือน (บาท) <span class="req">*</span>', numIn('price', r.price, lockP), 'only-m')}
       ${DAILY_ON ? field('ราคารายวันปกติ (บาท/คืน) <span class="req">*</span>', numIn('dailyRate', r.dailyRate || '', lockP), 'only-d')
         + field('ราคาสุดสัปดาห์ (บาท/คืน)', numIn('weekendRate', r.weekendRate || '', lockP + ' placeholder="ว่าง = ใช้ราคาปกติ"') + `<div class="hint">คืนที่นับเป็นสุดสัปดาห์: ${weekendLabel()} (ตั้งได้ที่ ตั้งค่ารายวัน)</div>`, 'only-d')
@@ -2058,7 +2099,7 @@ function openBulkRooms(){
     <form id="bulkForm" class="form-grid" onsubmit="return false">
       ${field('เลขห้องเริ่มต้น', numIn('from', '101'))}${field('ถึงเลขห้อง', numIn('to', '110'))}
       ${field('ชั้น', txtIn('floor', '1'))}${field('ประเภทห้อง', txtIn('type', 'ห้องพัดลม', 'list="roomTypes2"') + `<datalist id="roomTypes2">${ROOM_TYPES.map(x=>`<option value="${x}">`).join('')}</datalist>`)}
-      ${field('ค่าเช่า/เดือน (บาท)', numIn('price', '3000'), 'full')}
+      ${BIZ === 'daily' ? field('ราคารายวันปกติ (บาท/คืน)', numIn('dailyRate', '500'), 'full') : field('ค่าเช่า/เดือน (บาท)', numIn('price', '3000'), 'full')}
     </form>`,
     foot:`<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn btn-primary" id="bulkSave" onclick="saveBulkRooms()">${ic('check')}สร้างห้อง</button>`});
 }
@@ -2067,7 +2108,10 @@ async function saveBulkRooms(){
   if(isNaN(a) || isNaN(b) || b < a) return toast('ช่วงเลขห้องไม่ถูกต้อง', 'bad');
   if(b - a + 1 > ROOM_LIMIT) return toast(roomLimitMsg(), 'bad');
   const exist = new Set(DB.rooms.map(r => r.number)), list = [];
-  for(let i=a;i<=b;i++){ if(!exist.has(String(i))) list.push({number:String(i), floor:o.floor, type:o.type, price:o.price, status:'vacant', note:''}); }
+  const daily = BIZ === 'daily';
+  if(daily && !(n(o.dailyRate) > 0)) return toast('กรุณาใส่ราคารายวัน', 'bad');
+  for(let i=a;i<=b;i++){ if(!exist.has(String(i))) list.push(Object.assign({number:String(i), floor:o.floor, type:o.type, status:'vacant', note:''},
+    daily ? {price:'0', rentMode:'daily', dailyRate:o.dailyRate, cleanStatus:'clean'} : {price:o.price})); }
   if(!list.length) return toast('ห้องทั้งหมดมีอยู่แล้ว', 'bad');
   if(DB.rooms.length + list.length > ROOM_LIMIT) return toast(roomLimitMsg(), 'bad');
   $('#bulkSave').disabled = true;
@@ -2197,9 +2241,11 @@ function billRow(b){ const bs = billState(b); return `<div class="row" style="cu
 /* ---------- รายงานสรุปยอด ---------- */
 let repYear = new Date().getFullYear(), RPT = 'monthly';
 VIEWS.reports = () => {
-  const show = hasDaily() || DB.stays.length;
+  const show = DAILY_ON && (BIZ === 'daily' || hasDaily() || DB.stays.length);
   if(!show) return monthlyReport();
-  const tabs = `<div class="chips" style="margin-bottom:14px">${[['monthly','รายเดือน'], ['daily','รายวัน'], ['all','รวมทั้งหมด']].map(([k, l]) => `<button class="chip ${RPT === k ? 'active' : ''}" onclick="RPT='${k}';render()">${l}</button>`).join('')}</div>`;
+  const list = BIZ === 'daily' ? [['daily','รายรับรายวัน'], ['all','รายรับ-รายจ่าย']] : [['monthly','รายเดือน'], ['daily','รายวัน'], ['all','รวมทั้งหมด']];
+  if(!list.some(x => x[0] === RPT)) RPT = list[0][0];
+  const tabs = `<div class="chips" style="margin-bottom:14px">${list.map(([k, l]) => `<button class="chip ${RPT === k ? 'active' : ''}" onclick="RPT='${k}';render()">${l}</button>`).join('')}</div>`;
   return tabs + (RPT === 'daily' ? dailyReport() : RPT === 'all' ? allReport() : monthlyReport());
 };
 function repYears(){
@@ -2258,18 +2304,18 @@ function allMonths(Y){
     return {m, mon, day:d.cash, exp, net:mon + d.cash - exp}; });
 }
 function allReport(){
-  const Y = String(repYear), ms = allMonths(Y), T = k => sum(ms, k);
+  const Y = String(repYear), ms = allMonths(Y), T = k => sum(ms, k), mo = MONTHLY_ON();
   return `<div class="toolbar">${repYears()}<div class="grow"></div><button class="btn" onclick="exportAllReport()">${ic('download')}ส่งออก CSV</button></div>
   <div class="stack">
-    <div class="grid g4">
-      ${statCard('receipt','รายได้รายเดือน', baht(T('mon')), 'บิลที่รับเงินแล้ว (ไม่รวมเงินประกัน)')}
+    <div class="grid ${mo ? 'g4' : 'g3'}">
+      ${mo ? statCard('receipt','รายได้รายเดือน', baht(T('mon')), 'บิลที่รับเงินแล้ว (ไม่รวมเงินประกัน)') : ''}
       ${statCard('bed','รายได้รายวัน', baht(T('day')), 'เงินที่รับจริง (ไม่รวมเงินประกัน)')}
       ${statCard('coins','รายจ่าย', baht(T('exp')), 'ทุกหมวด')}
-      ${statCard('chart','กำไรสุทธิ', baht(T('net')), 'รายเดือน + รายวัน − รายจ่าย')}
+      ${statCard('chart','กำไรสุทธิ', baht(T('net')), mo ? 'รายเดือน + รายวัน − รายจ่าย' : 'รายได้ − รายจ่าย')}
     </div>
-    <div class="card"><h3>สรุปรวมรายเดือน ปี ${repYear + 543}</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>เดือน</th><th class="r">รายเดือน</th><th class="r">รายวัน</th><th class="r">รายจ่าย</th><th class="r">กำไรสุทธิ</th></tr></thead>
-      <tbody>${ms.map(x => `<tr><td>${TH_M[+x.m.slice(5) - 1]}</td><td class="r">${fmt(x.mon)}</td><td class="r">${fmt(x.day)}</td><td class="r">${fmt(x.exp)}</td><td class="r b">${fmt(x.net)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>รวม</td><td class="r">${fmt(T('mon'))}</td><td class="r">${fmt(T('day'))}</td><td class="r">${fmt(T('exp'))}</td><td class="r">${fmt(T('net'))}</td></tr></tfoot></table></div></div>
+    <div class="card"><h3>สรุปรวมรายเดือน ปี ${repYear + 543}</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>เดือน</th>${mo ? '<th class="r">รายเดือน</th>' : ''}<th class="r">รายวัน</th><th class="r">รายจ่าย</th><th class="r">กำไรสุทธิ</th></tr></thead>
+      <tbody>${ms.map(x => `<tr><td>${TH_M[+x.m.slice(5) - 1]}</td>${mo ? `<td class="r">${fmt(x.mon)}</td>` : ''}<td class="r">${fmt(x.day)}</td><td class="r">${fmt(x.exp)}</td><td class="r b">${fmt(x.net)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>รวม</td>${mo ? `<td class="r">${fmt(T('mon'))}</td>` : ''}<td class="r">${fmt(T('day'))}</td><td class="r">${fmt(T('exp'))}</td><td class="r">${fmt(T('net'))}</td></tr></tfoot></table></div></div>
   </div>`;
 }
 function exportAllReport(){
@@ -2617,7 +2663,7 @@ VIEWS.settings = () => { if(ME.staff) return staffAccountView(); const s = S(); 
       ${field('เบอร์โทรติดต่อ', txtIn('phone', s.phone, 'type="tel"'))}
       ${field('ที่อยู่ (แสดงบนใบแจ้งค่าเช่า)', `<textarea name="address">${esc(s.address)}</textarea>`, 'full')}
     </form></div>
-  <div class="card"><h3>${ic('receipt')}ค่าบริการ & การออกบิล</h3>
+  <div class="card"${MONTHLY_ON() ? '' : ' style="display:none"'}><h3>${ic('receipt')}ค่าบริการ & การออกบิล</h3>
     <form id="rateForm" class="form-grid" onsubmit="return false" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
       ${field('การคิดค่าน้ำ (ค่าตั้งต้น)', `<select name="waterMode">${opts([['unit','ตามหน่วยมิเตอร์'],['flat','เหมาจ่ายรายเดือน']], s.waterMode||'unit')}</select><div class="hint">กำหนดแยกรายห้องได้ที่ จัดการห้องพัก</div>`)}
       ${field('ค่าน้ำเหมาจ่าย (บาท/เดือน)', numIn('waterFlat', s.waterFlat))}
@@ -2649,6 +2695,7 @@ VIEWS.settings = () => { if(ME.staff) return staffAccountView(); const s = S(); 
     ${LIVE ? `<div class="card"><h3>${ic('settings')}เกี่ยวกับระบบ</h3>
       <p class="sm muted" style="margin-top:0">ระบบจัดการห้องพัก รายวัน รายเดือน เวอร์ชัน <b>${APP_VERSION}</b><br>
         รุ่น: <b>${IS_GAS ? 'Google Sheet (ซื้อขาด)' : SELF_HOST ? 'ระบบส่วนตัว GitHub + Supabase' : 'สมาชิกออนไลน์'}</b><br>
+        รูปแบบการเช่า: <b>${BIZ_LABEL[BIZ]}</b><br>
         จำนวนห้องสูงสุด: <b>${ROOM_LIMIT} ห้อง</b> (ใช้แล้ว ${DB.rooms.length} ห้อง)<br>
         รูปมิเตอร์: ${PHOTO_KEEP_MONTHS ? 'เก็บย้อนหลัง <b>' + (PHOTO_KEEP_MONTHS >= 24 ? PHOTO_KEEP_MONTHS / 12 + ' ปี' : PHOTO_KEEP_MONTHS + ' เดือน') + '</b> แล้วลบอัตโนมัติ' : 'เก็บใน Google Drive ของคุณ ไม่ลบอัตโนมัติ'}<br>
         รูปบัตรลูกค้ารายวัน: ลบอัตโนมัติหลังออก/ยกเลิก <b>30 วัน</b> (PDPA)<br>
@@ -2696,7 +2743,7 @@ async function resetDemo(){ if(!await confirmBox('ล้างข้อมูล
    ห้องพักรายวัน: ปฏิทินห้องว่าง · จอง · เช็กอิน · เช็กเอาต์ · ทำความสะอาด
    ========================================================= */
 const RENT_MODE = {monthly:'รายเดือน', daily:'รายวัน', both:'ทั้งสองแบบ'};
-const rentMode = r => DAILY_ON && r && (r.rentMode === 'daily' || r.rentMode === 'both') ? r.rentMode : 'monthly';
+const rentMode = r => !DAILY_ON || !r ? 'monthly' : BIZ === 'daily' ? 'daily' : (r.rentMode === 'daily' || r.rentMode === 'both') ? r.rentMode : 'monthly';
 const isDailyRoom = r => rentMode(r) !== 'monthly';
 const isMonthlyRoom = r => rentMode(r) !== 'daily';
 const dailyRooms = () => sortRooms(DB.rooms.filter(isDailyRoom));
@@ -3354,7 +3401,7 @@ function dailySettingsCard(){
   return `<div class="card"><h3>${ic('bed')}ตั้งค่าห้องพักรายวัน</h3>
     <p class="sm muted" style="margin-top:0">เช็กอิน ${d.cin} · เช็กเอาต์ ${d.cout} · ราคาสุดสัปดาห์: ${weekendLabel()}<br>
       มัดจำ/เงินประกัน ${d.holds.length} รายการ · รายการหัก ${d.fees.length} รายการ · ราคาเทศกาล ${d.seasons.length} ช่วง<br>
-      ${hasDaily() ? 'ห้องรายวัน ' + dailyRooms().length + ' ห้อง' : 'ยังไม่มีห้องรายวัน: เปลี่ยนห้องเป็น "รายวัน" ได้ที่ จัดการห้องพัก → แก้ไขห้อง'}</p>
+      ${hasDaily() ? 'ห้องรายวัน ' + dailyRooms().length + ' ห้อง' : BIZ === 'daily' ? 'ยังไม่มีห้องพัก: เพิ่มได้ที่ จัดการห้องพัก' : 'ยังไม่มีห้องรายวัน: เปลี่ยนห้องเป็น "รายวัน" ได้ที่ จัดการห้องพัก → แก้ไขห้อง'}</p>
     <button class="btn" onclick="openDailySettings()">${ic('settings')}ตั้งค่ารายวัน</button></div>`;
 }
 let DSET = null;
@@ -3425,8 +3472,10 @@ async function saveDailySettings(){
    ========================================================= */
 const OWNER_PAGES = ['payment'];
 const DAILY_PAGES = ['calendar','stays','cleaning','guests'];
+const MONTHLY_PAGES = ['bills','tenants','history'];
 function pageAllowed(id){
-  if(DAILY_PAGES.includes(id) && !hasDaily()) return false;
+  if(DAILY_PAGES.includes(id) && !(DAILY_ON && (BIZ === 'daily' || hasDaily()))) return false;
+  if(MONTHLY_PAGES.includes(id) && !MONTHLY_ON()) return false;
   if(!ME.staff) return true;
   if(OWNER_PAGES.includes(id) || id === 'admin') return false;
   if(id === 'reports') return ME.canRep;
@@ -4005,7 +4054,7 @@ function renderAdminList(){
       <div class="avatar">${esc(initials(u.display_name || u.email))}</div>
       <div class="main"><div class="t">${esc(u.display_name || u.email)} <span class="badge ${s.cls}">${s.label}</span>${me ? ' <span class="badge b-info">คุณ</span>' : ''}</div>
         <div class="s">${esc(u.email)}${u.phone ? ' · <a href="tel:' + esc(u.phone.replace(/[^0-9+]/g, '')) + '">' + esc(u.phone) + '</a>' : ''}</div>
-        <div class="s">${u.is_admin ? 'บัญชีผู้ดูแล' : u.expires_at ? 'ใช้ได้ถึง ' + dateTH(u.expires_at) : 'ไม่มีวันหมดอายุ'}${u.plan && !u.is_admin ? ' · ' + esc(u.plan) : ''} · ${u.rooms} ห้อง · เข้าใช้ล่าสุด ${u.last_sign_in_at ? dateTH(u.last_sign_in_at.slice(0, 10)) : 'ยังไม่เคย'}${u.note ? ' · ' + esc(u.note) : ''}</div></div>
+        <div class="s">${u.is_admin ? 'บัญชีผู้ดูแล' : u.expires_at ? 'ใช้ได้ถึง ' + dateTH(u.expires_at) : 'ไม่มีวันหมดอายุ'}${u.plan && !u.is_admin ? ' · ' + esc(u.plan) : ''}${u.is_admin ? '' : ' · ' + BIZ_LABEL[u.biz_mode || 'both']} · ${u.rooms} ห้อง · เข้าใช้ล่าสุด ${u.last_sign_in_at ? dateTH(u.last_sign_in_at.slice(0, 10)) : 'ยังไม่เคย'}${u.note ? ' · ' + esc(u.note) : ''}</div></div>
       <div class="acts">${u.is_admin ? `<button class="btn btn-sm" onclick="openResetPw('${u.user_id}')">${ic('lock')}เปลี่ยนรหัส</button>` : `
         <button class="btn btn-sm btn-soft" onclick="openRenew('${u.user_id}')">${ic('calendar')}ต่ออายุ</button>
         <button class="btn-icon" title="แก้ไข" onclick="openCustomerForm('${u.user_id}')">${ic('edit')}</button>
@@ -4024,6 +4073,7 @@ function openCustomerForm(id){
             field('รหัสผ่าน <span class="req">*</span>', `<div style="display:flex;gap:8px"><input name="password" id="cfPw" autocomplete="new-password" value="${genPassword()}" style="flex:1"><button type="button" class="btn" onclick="$('#cfPw').value=genPassword()">สุ่มใหม่</button></div><div class="hint">อย่างน้อย 8 ตัว — ส่งให้ลูกค้าหลังสร้างบัญชี</div>`, 'full')}
       ${field('ชื่อลูกค้า / ชื่อหอพัก', `<input name="displayName" value="${esc(u ? u.display_name : '')}">`)}
       ${field('เบอร์โทร', `<input name="phone" type="tel" value="${esc(u ? u.phone : '')}">`)}
+      ${field('รูปแบบการเช่า', `<select name="bizMode">${opts(Object.entries(BIZ_LABEL), (u && u.biz_mode) || 'both')}</select><div class="hint">ลูกค้าเห็นเฉพาะเมนูของแบบที่เลือก (เปลี่ยนภายหลังได้ ข้อมูลไม่หาย)</div>`, 'full')}
       ${u ? '' : field('แพ็กเกจ', `<select name="plan" onchange="$('#cfExp').value=planDate(this.value, todayStr())">${PLANS.map(([k,l]) => `<option value="${k}" ${k==='1'?'selected':''}>${l}</option>`).join('')}</select>`) +
         field('ใช้ได้ถึงวันที่', `<input name="expiresAt" id="cfExp" type="date" value="${planDate('1', todayStr())}"><div class="hint">เว้นว่าง = ไม่มีวันหมดอายุ</div>`)}
       ${field('หมายเหตุ', `<input name="note" value="${esc(u ? u.note : '')}" placeholder="เช่น ชำระแล้ว 1,500 บาท">`, 'full')}
@@ -4038,8 +4088,8 @@ async function saveCustomer(id){
   }
   $('#cfSave').disabled = true;
   try {
-    if(id) await call2(() => Supa.admin('update', {userId:id, displayName:o.displayName, phone:o.phone, note:o.note}));
-    else await call2(() => Supa.admin('create', {email:o.email, password:o.password, displayName:o.displayName, phone:o.phone, note:o.note, expiresAt:o.expiresAt, plan:(PLANS.find(p => p[0] === o.plan) || [,''])[1]}));
+    if(id) await call2(() => Supa.admin('update', {userId:id, displayName:o.displayName, phone:o.phone, note:o.note, bizMode:o.bizMode}));
+    else await call2(() => Supa.admin('create', {email:o.email, password:o.password, displayName:o.displayName, phone:o.phone, note:o.note, bizMode:o.bizMode, expiresAt:o.expiresAt, plan:(PLANS.find(p => p[0] === o.plan) || [,''])[1]}));
     await loadAdmin();
     if(id){ toast('บันทึกแล้ว'); closeModal(); }
     else showCredentials(o.email, o.password, o.expiresAt);
@@ -4122,6 +4172,9 @@ async function load(quiet){
     if(d.expired) return showExpired(d);
     $('#lock').classList.remove('show');
     DB = {settings:d.settings||{}, rooms:d.rooms||[], tenants:d.tenants||[], bills:d.bills||[], expenses:d.expenses||[], repairs:d.repairs||[], stays:d.stays||[], account:d.account||null, contact:d.contact||''};
+    setBiz(DEMO ? (location.search.match(/[?&]mode=(daily|monthly)/) || [])[1]
+      : d.account && !d.account.is_admin ? d.account.biz_mode
+      : IS_GAS ? DB.settings.bizMode : SELF_HOST ? SUPA_CFG.bizMode : 'both');
     LIVE_DIRTY = false;
     if(STAFF_ON) applyRole();
     syncAccountUI();
