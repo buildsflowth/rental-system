@@ -15,7 +15,7 @@
 | `supabase/functions/admin-users/` | Edge Function สำหรับแอดมินสร้าง/ต่ออายุ/ระงับ/ลบบัญชีลูกค้า |
 | `supabase/functions/cleanup-meter-photos/` | Edge Function ลบรูปมิเตอร์ที่เก่ากว่า 12 เดือน (เรียกทุกวันด้วย pg_cron) |
 
-ลูกค้าแต่ละบัญชีใช้ได้สูงสุด 20 ห้อง (trigger `rooms_limit` ใน `supabase-accounts.sql`)
+ลูกค้าแต่ละบัญชีใช้ได้สูงสุด 30 ห้อง (trigger `rooms_limit` ใน `supabase-accounts.sql`)
 
 ## ความปลอดภัย
 
