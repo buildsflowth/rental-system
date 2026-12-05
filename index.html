@@ -625,7 +625,9 @@ const IC = {
   camera:'<path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.5"/>',
   bed:'<path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11.5" r="2"/>',
   broom:'<path d="M14 4 9.5 11.5"/><path d="M6 12.5h7l1.5 7.5H4.5z"/><path d="M8 16v4M11 16v4"/>',
-  card:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16a3 3 0 0 1 6 0M14 10h4M14 13h3"/>'
+  card:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16a3 3 0 0 1 6 0M14 10h4M14 13h3"/>',
+  help:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="m5.6 5.6 3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"/>',
+  chat:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'
 };
 const ic = (k, extra='') => `<svg class="i" viewBox="0 0 24 24" ${extra}>${IC[k]||''}</svg>`;
 
@@ -961,6 +963,7 @@ const Supa = (() => {
         DB = {settings:{}, rooms:[], tenants:[], bills:[], expenses:[], repairs:[], stays:[]};
         ME = {staff:false, uid:'', ownerId:'', name:'', canExp:true, canRep:true, canDisc:true}; STAFF = []; applyRole(); NT.reset();
         Object.assign(AD, {users:[], me:'', config:{}, q:'', tab:'all', loaded:false});
+        Object.assign(SUP, {loaded:false, sales:[], tickets:[], adminTickets:[], adminOpen:0});
         syncAccountUI(); $('#view').innerHTML = ''; showLock();
       }
     });
@@ -978,6 +981,7 @@ const Supa = (() => {
       if(/bills_month_uniq/.test(m)){ const e = new Error('DUP_BILL'); e.code = 'DUP_BILL'; throw e; }
       if(/bills_movein_uniq/.test(m)){ const e = new Error('DUP_MOVEIN'); e.code = 'DUP_MOVEIN'; throw e; }
       if(/stays_no_overlap/.test(m)){ const e = new Error('DUP_STAY'); e.code = 'DUP_STAY'; throw e; }
+      if(/TOO_MANY_OPEN/.test(m)) throw new Error('มีเรื่องที่รอร้านตอบอยู่ 5 เรื่องแล้ว รอร้านตอบก่อน หรือทักแชท LINE ได้เลย');
       if(ME.staff && /row-level security/i.test(m)){ const e = new Error('NOPERM'); e.code = 'NOPERM'; throw e; }
       if(r.error.status === 401 || /JWT|not authenticated|row-level security/i.test(m)) throw new Error('LOCKED');
       throw new Error(m);
@@ -1200,7 +1204,23 @@ const Supa = (() => {
       if(p === logoP) return null;
       const img = await download(p); logoP = p; return {img};
     },
+    // ---------- บริการ & แพ็กเกจ (ใบเสร็จของตัวเอง + เรื่องที่แจ้งร้าน) ----------
+    async myService(){
+      await need();
+      const [s, t] = await Promise.all([
+        client().from('sales').select('*').eq('user_id', uid).order('paid_at', {ascending:false}).order('created_at', {ascending:false}),
+        client().from('support_tickets').select('*').eq('user_id', uid).order('created_at', {ascending:false}).limit(100)
+      ]);
+      return {sales: s.error ? [] : (s.data || []), tickets: chk(t) || []};
+    },
+    async addTicket(o){
+      await need();
+      return chk(await client().from('support_tickets').insert({topic:o.topic, subject:o.subject, detail:o.detail || ''}).select().single());
+    },
+    async closeTicket(id){ await need(); return chk(await client().from('support_tickets').update({status:'closed'}).eq('id', id).select().single()); },
     // @admin-begin (ตัดออกจากชุดขายระบบส่วนตัว)
+    async tickets(){ await need(); return chk(await client().from('support_tickets').select('*').order('created_at', {ascending:false}).limit(300)) || []; },
+    async replyTicket(id, reply, status){ await need(); return chk(await client().from('support_tickets').update({reply, status}).eq('id', id).select().single()); },
     async admin(action, data){
       await need();
       const {data:res, error} = await client().functions.invoke('admin-users', {body:Object.assign({action}, data || {})});
@@ -1322,7 +1342,8 @@ const PAGES = [
   {id:'expenses', label:'รายจ่าย', icon:'coins'},
   {id:'repairs', label:'แจ้งซ่อม', icon:'tool'},
   {id:'payment', label:'ตั้งค่าบัญชีรับเงิน', icon:'wallet', sec:'ตั้งค่า'},
-  {id:'settings', label:'ตั้งค่าระบบ', icon:'settings'}
+  {id:'settings', label:'ตั้งค่าระบบ', icon:'settings'},
+  {id:'support', label:'บริการ & แพ็กเกจ', icon:'help'}
 ];
 const BOTTOM = ['dashboard','bills','rooms','tenants'];
 
@@ -1332,7 +1353,8 @@ function renderNav(){
     + DB.rooms.filter(r => tenantOf(r.id) && !billOf(r.id, thisMonth())).length;
   const rep = DB.repairs.filter(r => r.status !== 'done').length;
   // รายวัน: ถึงวันเข้าแล้วยังไม่เช็กอิน + ถึงวันออกแล้วยังไม่เช็กเอาต์ · ห้องรอทำความสะอาด
-  const CNT = {bills:unpaid, repairs:rep, stays: hasDaily() ? stayTodos().length : 0, cleaning: hasDaily() ? dirtyRooms().length : 0};
+  const CNT = {bills:unpaid, repairs:rep, stays: hasDaily() ? stayTodos().length : 0, cleaning: hasDaily() ? dirtyRooms().length : 0,
+    support: SUP.tickets.filter(t => t.status === 'answered').length, admin: SUP.adminOpen};
   const badge = id => CNT[id] ? `<span class="cnt">${CNT[id]}</span>` : '';
   // จัดกลุ่มเมนูตามหัวข้อ (หลัก/รายงาน/ตั้งค่า) กดหัวข้อเพื่อพับ/กาง (จำไว้ในเครื่อง)
   const groups = [];
@@ -3514,6 +3536,8 @@ const MONTHLY_PAGES = ['bills','tenants','history'];
 function pageAllowed(id){
   if(DAILY_PAGES.includes(id) && !(DAILY_ON && (BIZ === 'daily' || hasDaily()))) return false;
   if(MONTHLY_PAGES.includes(id) && !MONTHLY_ON()) return false;
+  // บริการ & แพ็กเกจ: เฉพาะเจ้าของที่พัก (แอดมินร้านใช้หน้าจัดการลูกค้าแทน)
+  if(id === 'support') return !ME.staff && !(DB.account && DB.account.is_admin);
   if(!ME.staff) return true;
   if(OWNER_PAGES.includes(id) || id === 'admin') return false;
   if(id === 'reports') return ME.canRep;
@@ -4034,9 +4058,220 @@ function syncAccountUI(){
   if(!IS_SUPA) return;
   const left = a && !a.is_admin && a.expires_at ? daysUntil(a.expires_at) : null;
   if(left !== null && left <= 7){
-    bn.innerHTML = `<div style="flex:1;min-width:200px"><b>บัญชีจะหมดอายุ${left <= 0 ? 'วันนี้' : 'ในอีก ' + left + ' วัน'}</b> (ใช้ได้ถึง ${dateTH(a.expires_at)}) — ติดต่อผู้ดูแลเพื่อต่ออายุ ข้อมูลจะไม่หาย</div>`;
+    bn.innerHTML = `<div style="flex:1;min-width:200px"><b>บัญชีจะหมดอายุ${left <= 0 ? 'วันนี้' : 'ในอีก ' + left + ' วัน'}</b> (ใช้ได้ถึง ${dateTH(a.expires_at)}) — ต่ออายุได้ที่หน้า บริการ & แพ็กเกจ ข้อมูลจะไม่หาย</div>${pageAllowed('support') ? `<button class="btn btn-sm btn-primary" onclick="go('support')">${ic('calendar')}ต่ออายุ</button>` : ''}`;
     bn.classList.remove('hide');
   } else bn.classList.add('hide');
+}
+/* ---------- ราคาแพ็กเกจ A + ใบเสร็จค่าบริการ (ใช้ทั้งหน้าแอดมินและหน้าบริการ & แพ็กเกจของลูกค้า) ---------- */
+// ราคาตั้งต้นตามรูปแบบการเช่า × จำนวนเดือน (แก้ในช่องราคาได้ทุกครั้ง) · ราคาปกติ / ราคารุ่นแรก (ลด 20%)
+const PLAN_PRICE = {
+  monthly:{'1':249, '3':699, '6':1299, '12':2390},
+  daily:  {'1':299, '3':849, '6':1549, '12':2899},
+  both:   {'1':359, '3':999, '6':1799, '12':3333}};
+const FOUNDER_PRICE = {
+  monthly:{'1':199, '3':549, '6':999,  '12':1899},
+  daily:  {'1':239, '3':669, '6':1199, '12':2299},
+  both:   {'1':289, '3':799, '6':1399, '12':2599}};
+const isFounder = u => /รุ่นแรก/.test((u && u.note) || '');
+// โปรรุ่นแรก ซื้อ 1 แถม 2 = จ่ายราคา 1 เดือน ได้ 3 เดือน
+function planPrice(p, mode, founder){
+  const m = PLAN_PRICE[mode] ? mode : 'both';
+  if(p === 'promo') return PLAN_PRICE[m]['1'];
+  if(p === 'trial') return 0;
+  const v = (founder ? FOUNDER_PRICE : PLAN_PRICE)[m][p];
+  return v == null ? '' : v;
+}
+function saleReceiptHTML(x, s = S()){
+  const exp = x.expires_at ? 'ใช้งานได้ถึง ' + dateTH(x.expires_at) : '';
+  const item = (x.kind === 'renew' ? 'ต่ออายุ' : 'ค่าบริการ') + 'ระบบจัดการห้องพัก (สมาชิกออนไลน์)';
+  return `<div class="invoice" id="invoice">
+    <div class="inv-top">
+      <div class="inv-org"><div class="inv-logo">${invLogo(s)}</div><div><div class="inv-brand">${esc(s.systemName || VENDOR.name)}</div><div class="inv-sub">${esc(s.address || '')}${s.phone ? '<br>โทร ' + esc(s.phone) : ''}${s.address || s.phone ? '<br>' : ''}LINE ${esc(VENDOR.line)}</div></div></div>
+      <div class="inv-doc"><div class="inv-type">ใบเสร็จรับเงิน</div><div class="inv-type-en">RECEIPT</div></div>
+    </div>
+    <div class="inv-meta">
+      <div class="inv-box"><div class="k">ลูกค้า</div><div class="v">${esc(x.customer_name || '-')}</div>
+        <div class="k" style="margin-top:6px">อีเมลเข้าระบบ</div><div class="v" style="font-size:15px">${esc(x.email || '-')}</div>${x.phone ? `<div class="k" style="margin-top:6px">โทร</div><div class="v" style="font-size:15px">${esc(x.phone)}</div>` : ''}</div>
+      <div class="inv-box"><table class="inv-kv">
+        <tr><td>เลขที่ใบเสร็จ</td><td>${esc(x.receipt_no)}</td></tr>
+        <tr><td>วันที่รับเงิน</td><td>${dateFullTH(x.paid_at, x.created_at, 1)}</td></tr>
+        <tr><td>ช่องทาง</td><td>${esc(x.method || '-')}</td></tr>
+        ${exp ? `<tr><td>ระยะเวลาใช้งาน</td><td>${exp}</td></tr>` : ''}
+      </table></div>
+    </div>
+    <table class="inv-tbl"><thead><tr><th>#</th><th>รายการ</th><th>รายละเอียด</th><th class="r">จำนวนเงิน (บาท)</th></tr></thead><tbody>
+      <tr><td>1</td><td>${item}</td><td class="d">${esc(x.plan || '')}${x.plan && exp ? ' · ' : ''}${exp}</td><td class="r">${fmt(x.amount)}</td></tr>
+    </tbody></table>
+    <div class="inv-total"><span>รวมเงินที่ได้รับทั้งสิ้น</span><span class="v">${baht(x.amount)}</span></div>
+    <div class="inv-words">(${bahtText(x.amount)})</div>
+    <div class="inv-row"><div class="inv-pay" style="justify-content:space-between"><div><div class="ttl">ได้รับชำระเงินเรียบร้อยแล้ว</div><div class="kv"><span class="k">วันที่ชำระ</span><b>${dateTH(x.paid_at)}</b><span class="k">ช่องทาง</span><b>${esc(x.method || '-')}</b><span class="k">จำนวนเงิน</span><b>${baht(x.amount)}</b></div></div>
+      <div class="stamp">ชำระแล้ว<small>PAID</small></div></div></div>
+    ${x.note ? `<div class="inv-note"><b>หมายเหตุ:</b> ${esc(x.note)}</div>` : ''}
+    <div class="inv-note">ขอบคุณที่ใช้บริการค่ะ</div>
+    <div class="inv-sign">
+      <div><div class="line">${s.signImage && (s.signMode || 'all') !== 'none' ? `<img class="sig-img" src="${s.signImage}" alt="">` : ''}</div>ผู้รับเงิน<br><small>(${esc(s.ownerName || '..............................')})</small></div>
+      <div><div class="line"></div>ผู้ชำระเงิน<br><small>(${esc(x.customer_name || '..............................')})</small></div>
+    </div>
+    <div class="inv-foot">${esc(s.systemName || VENDOR.name)} · LINE ${esc(VENDOR.line)}</div>
+  </div>`;
+}
+
+/* ---------- บริการ & แพ็กเกจ (หน้าของลูกค้า: แพ็กเกจที่ใช้ · ต่ออายุ · ใบเสร็จ · แจ้งปัญหาถึงร้าน) ---------- */
+// A สมาชิกออนไลน์: ใบเสร็จ + เรื่องที่แจ้งเก็บในฐานข้อมูลร้าน · B/C ซื้อขาด: ไม่มีวันหมดอายุ แจ้งปัญหาผ่าน LINE
+const SUP = {loaded:false, sales:[], tickets:[], adminTickets:[], adminOpen:0};
+const TICKET_TOPICS = ['แจ้งปัญหาการใช้งาน', 'สอบถามการใช้งาน', 'ขอเพิ่มฟีเจอร์', 'ต่ออายุ / ชำระเงิน', 'อื่น ๆ'];
+const TICKET_ST = {open:['รอร้านตอบ', 'b-warn'], answered:['ร้านตอบแล้ว', 'b-ok'], closed:['ปิดเรื่องแล้ว', 'b-muted']};
+const PKG = () => IS_GAS ? {k:'B', name:'B ซื้อขาด Google Sheet'} : SELF_HOST ? {k:'C', name:'C ระบบส่วนตัว'} : {k:'A', name:'A สมาชิกออนไลน์'};
+const RENEW_PLANS = [['1', '1 เดือน'], ['3', '3 เดือน'], ['6', '6 เดือน'], ['12', '1 ปี']];
+// ลิงก์เปิดแชท LINE ร้านพร้อมพิมพ์ข้อความไว้ให้ (ลูกค้ากดส่งเอง)
+const lineMsgUrl = text => 'https://line.me/R/oaMessage/' + encodeURIComponent(VENDOR.line) + '/?' + encodeURIComponent(text);
+function supAccount(){
+  if(!DEMO) return DB.account || null;
+  return {plan:'โปรรุ่นแรก ซื้อ 1 แถม 2 (3 เดือน)', expires_at:addDays2(todayStr(), 52), biz_mode:BIZ, note:'รุ่นแรก', email:'demo@example.com', display_name:S().systemName || 'ที่พักตัวอย่าง', active:true};
+}
+function supDemoSeed(){
+  const a = supAccount(), d = addDays2(todayStr(), -38), price = planPrice('promo', BIZ);
+  SUP.sales = [{id:'demo-sale-1', receipt_no:'RC' + String(+d.slice(0, 4) + 543).slice(-2) + d.slice(5, 7) + '-0001', kind:'new', plan:'โปรรุ่นแรก ซื้อ 1 แถม 2 (3 เดือน)',
+    amount:price, paid_at:d, created_at:d + 'T10:15:00', expires_at:a.expires_at, method:'โอนเงิน / พร้อมเพย์', email:a.email, customer_name:a.display_name, note:''}];
+  SUP.tickets = [{id:'demo-tk-1', topic:'สอบถามการใช้งาน', subject:'อยากให้ผู้ดูแลหอออกบิลได้ แต่ไม่เห็นรายงาน', detail:'ต้องตั้งค่าตรงไหนคะ',
+    status:'answered', reply:'ไปที่ ตั้งค่าระบบ → ผู้ดูแลหอพัก → แก้ไข แล้วปิดสิทธิ์ "ดูรายงาน" ได้เลยค่ะ ผู้ดูแลยังออกบิลได้ตามปกติ', created_at:addDays2(todayStr(), -5) + 'T09:30:00', replied_at:addDays2(todayStr(), -5) + 'T11:02:00'}];
+}
+async function loadSupport(){
+  if(PKG().k !== 'A' || !pageAllowed('support')) return;
+  try {
+    if(DEMO){ if(!SUP.loaded) supDemoSeed(); }
+    else { const r = await Supa.myService(); SUP.sales = r.sales; SUP.tickets = r.tickets; }
+    SUP.loaded = true; SUP.err = '';
+  } catch(e){ SUP.err = (e && e.message) || String(e); }
+  if(cur === 'support') render(); else renderNav();
+}
+function priceCell(p, a){
+  const m = (a && a.biz_mode) || BIZ, left = a && a.expires_at ? daysUntil(a.expires_at) : 0;
+  const f = isFounder(a) && left >= 0, full = planPrice(p, m), v = planPrice(p, m, f);
+  return {full, v, f};
+}
+function renewLine(p, label){
+  const a = supAccount() || {}, c = priceCell(p, a);
+  return lineMsgUrl(`ต่ออายุระบบจัดการห้องพัก\nบัญชี: ${a.email || Supa && Supa.email || ''}\nแพ็กเกจ: ${label} (${BIZ_LABEL[a.biz_mode || BIZ]})\nยอด: ${fmt(c.v)} บาท${c.f ? ' (ราคารุ่นแรก)' : ''}`);
+}
+VIEWS.support = () => {
+  const P = PKG();
+  if(P.k !== 'A') return supportOwnedView(P);
+  const a = supAccount() || {}, left = a.expires_at ? daysUntil(a.expires_at) : null, founder = isFounder(a);
+  const st = left === null ? ['ใช้งานอยู่', 'b-ok'] : left < 0 ? ['หมดอายุ', 'b-bad'] : left <= 7 ? ['ใกล้หมดอายุ', 'b-warn'] : ['ใช้งานอยู่', 'b-ok'];
+  const paid = sum(SUP.sales, s => n(s.amount));
+  return `<div class="stack">
+    <div class="grid g4">
+      ${statCard('card', 'แพ็กเกจ', P.name, esc(a.plan || '') + (a.plan ? ' · ' : '') + BIZ_LABEL[a.biz_mode || BIZ])}
+      ${statCard('check', 'สถานะ', `<span class="badge ${st[1]}" style="font-size:15px">${st[0]}</span>`, founder ? 'ลูกค้ารุ่นแรก · ต่ออายุลด 20% ทุกครั้ง' : 'บัญชี ' + esc(a.email || (Supa && Supa.email) || ''))}
+      ${statCard('calendar', 'ใช้งานได้ถึง', a.expires_at ? dateTH(a.expires_at) : 'ไม่มีวันหมดอายุ', left === null ? '' : left < 0 ? 'หมดอายุแล้ว' : left === 0 ? 'หมดอายุวันนี้' : `<span style="color:var(${left <= 7 ? '--warn' : '--ok'})">เหลือ ${left} วัน</span>`)}
+      ${statCard('door', 'จำนวนห้อง', `${DB.rooms.length} / ${ROOM_LIMIT}`, 'ห้องสูงสุดของแพ็กเกจ')}
+    </div>
+    <div class="grid g2" style="align-items:start">
+      <div class="card"><h3>${ic('calendar')}ต่ออายุแพ็กเกจ</h3>
+        <p class="sm muted" style="margin-top:0">ราคา${BIZ_LABEL[a.biz_mode || BIZ]}${founder && left !== null && left >= 0 ? ' · <b style="color:var(--ok)">ราคารุ่นแรก ลด 20%</b> (ต่อก่อนหมดอายุ)' : ''} · ต่ออายุแล้ววันหมดอายุนับต่อจากวันเดิม ข้อมูลไม่หาย</p>
+        <div class="list">${RENEW_PLANS.map(([p, l]) => { const c = priceCell(p, a);
+          return `<div class="row"><div class="main"><div class="t">${l}</div><div class="s">${p === '1' ? 'จ่ายรายเดือน' : 'เฉลี่ย ' + baht(Math.round(c.v / +p)) + ' / เดือน'}</div></div>
+            <div class="amt">${c.f && c.full !== c.v ? `<s class="sm muted" style="font-weight:400">${fmt(c.full)}</s> ` : ''}${baht(c.v)}</div>
+            <a class="btn btn-sm btn-soft" href="${renewLine(p, l)}" target="_blank" rel="noopener">แจ้งต่ออายุ</a></div>`; }).join('')}</div>
+        <p class="hint" style="margin-bottom:0">กด "แจ้งต่ออายุ" ระบบจะเปิดแชท LINE ร้าน (${esc(VENDOR.line)}) พร้อมข้อความ → โอนเงินแล้วส่งสลิปในแชท ร้านจะต่ออายุและออกใบเสร็จให้ในหน้านี้</p></div>
+      <div class="card"><h3>${ic('check')}สิ่งที่รวมในแพ็กเกจ</h3>
+        <div class="list">${[
+          ['door', `ห้องพักสูงสุด ${ROOM_LIMIT} ห้อง`, 'รายเดือน/รายวันตามรูปแบบที่เลือก'],
+          ['users', 'ผู้ดูแลหอพัก 2 คน + แจ้งเตือนในแอป', 'ตั้งได้ที่ ตั้งค่าระบบ'],
+          ['camera', `รูปมิเตอร์/สลิป เก็บย้อนหลัง ${PHOTO_KEEP_MONTHS} เดือน`, 'ลบอัตโนมัติเมื่อเกินกำหนด'],
+          ['refresh', 'อัปเดตเวอร์ชันใหม่ให้อัตโนมัติ', 'ไม่ต้องติดตั้งเพิ่ม'],
+          ['chat', 'ดูแลและตอบคำถามผ่าน LINE', VENDOR.line]].map(([i, t, s]) =>
+          `<div class="row"><div class="avatar">${ic(i)}</div><div class="main"><div class="t">${t}</div><div class="s">${esc(s)}</div></div></div>`).join('')}</div></div>
+    </div>
+    <div class="card"><h3>${ic('receipt')}ใบเสร็จค่าบริการ${SUP.sales.length ? ` <span class="sm muted" style="font-weight:400">รวม ${baht(paid)}</span>` : ''}</h3>
+      ${!SUP.loaded ? emptyBox('refresh', SUP.err ? 'โหลดไม่สำเร็จ: ' + esc(SUP.err) : 'กำลังโหลด…', SUP.err ? `<button class="btn" onclick="loadSupport()">ลองอีกครั้ง</button>` : '')
+        : SUP.sales.length ? `<div class="list">${SUP.sales.map(s => `<div class="row" style="cursor:pointer" onclick="openMyReceipt('${esc(s.id)}')">
+            <div class="main"><div class="t">${esc(s.receipt_no)} · ${esc(s.plan || (s.kind === 'renew' ? 'ต่ออายุ' : 'เปิดบัญชี'))}</div>
+            <div class="s">ชำระ ${dateTH(s.paid_at)}${s.expires_at ? ' · ใช้ได้ถึง ' + dateTH(s.expires_at) : ''}${s.method ? ' · ' + esc(s.method) : ''}</div></div>
+            <div class="amt">${baht(s.amount)}</div><span class="btn btn-sm">${ic('eye')}ดู</span></div>`).join('')}</div>`
+        : emptyBox('receipt', 'ยังไม่มีใบเสร็จ (ร้านจะออกใบเสร็จให้ทุกครั้งที่ชำระเงิน)')}</div>
+    <div class="grid g2" style="align-items:start">
+      ${ticketFormCard('ส่งถึงร้าน — ร้านจะตอบกลับในหน้านี้')}
+      <div class="card"><h3>${ic('history')}เรื่องที่แจ้งไว้</h3>
+        ${!SUP.loaded ? emptyBox('refresh', 'กำลังโหลด…') : SUP.tickets.length ? `<div class="stack" style="gap:10px">${SUP.tickets.map(ticketItem).join('')}</div>`
+          : emptyBox('chat', 'ยังไม่มีเรื่องที่แจ้ง')}</div>
+    </div></div>`;
+};
+AFTER.support = () => { if(!SUP.loaded && PKG().k === 'A') loadSupport(); };
+function ticketFormCard(hint){
+  return `<div class="card"><h3>${ic('chat')}แจ้งปัญหา / สอบถาม</h3>
+    <p class="sm muted" style="margin-top:0">${hint}</p>
+    <form id="tkForm" class="form-grid" onsubmit="return false">
+      ${field('หัวข้อ', `<select name="topic">${opts(TICKET_TOPICS, TICKET_TOPICS[0])}</select>`, 'full')}
+      ${field('เรื่อง <span class="req">*</span>', '<input name="subject" maxlength="150" placeholder="เช่น ออกบิลแล้วยอดค่าไฟไม่ตรง">', 'full')}
+      ${field('รายละเอียด', '<textarea name="detail" rows="4" maxlength="3000" placeholder="เล่าสิ่งที่เกิดขึ้น ห้องไหน เดือนไหน กดอะไรแล้วเป็นอย่างไร"></textarea>', 'full')}
+    </form>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <a class="btn" href="${VENDOR.url}" target="_blank" rel="noopener">${ic('phone')}ทักแชท LINE</a>
+      <button class="btn btn-primary" id="tkSend" onclick="sendTicket()">${ic('check')}ส่งถึงร้าน</button></div></div>`;
+}
+function ticketItem(t){
+  const s = TICKET_ST[t.status] || TICKET_ST.open;
+  return `<div style="border:1px solid var(--line);border-radius:var(--r-sm);padding:12px 14px">
+    <div style="display:flex;gap:8px;align-items:flex-start;justify-content:space-between"><div><b>${esc(t.subject)}</b><div class="sm muted">${esc(t.topic || '')} · ${dateTH(String(t.created_at).slice(0, 10))}</div></div><span class="badge ${s[1]}">${s[0]}</span></div>
+    ${t.detail ? `<div class="sm" style="white-space:pre-wrap;margin-top:6px">${esc(t.detail)}</div>` : ''}
+    ${t.reply ? `<div style="margin-top:10px;background:var(--ok-bg);border-radius:var(--r-sm);padding:10px 12px"><div class="sm" style="font-weight:600;color:var(--ok)">ร้านตอบ${t.replied_at ? ' · ' + dateTH(String(t.replied_at).slice(0, 10)) : ''}</div><div class="sm" style="white-space:pre-wrap">${esc(t.reply)}</div></div>` : ''}
+    ${t.status === 'answered' ? `<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn btn-sm" onclick="closeMyTicket('${esc(t.id)}')">${ic('check')}เรียบร้อยแล้ว ปิดเรื่อง</button></div>` : ''}</div>`;
+}
+async function sendTicket(){
+  const o = formObj($('#tkForm'));
+  if(!o.subject) return toast('กรุณาใส่เรื่องที่ต้องการแจ้ง', 'bad');
+  if(PKG().k !== 'A'){   // ซื้อขาด: ไม่มีฐานข้อมูลร้าน ส่งผ่านแชท LINE
+    window.open(lineMsgUrl(`[${o.topic}] ${o.subject}\n${o.detail}\n(${PKG().name} · ${S().systemName || ''} · v${APP_VERSION})`), '_blank', 'noopener');
+    return;
+  }
+  const btn = $('#tkSend'); btn.disabled = true;
+  try {
+    let t;
+    if(DEMO){
+      if(SUP.tickets.filter(x => x.status === 'open').length >= 5) throw new Error('มีเรื่องที่รอร้านตอบอยู่ 5 เรื่องแล้ว');
+      t = {id:'demo-' + Date.now(), topic:o.topic, subject:o.subject, detail:o.detail, status:'open', reply:'', created_at:new Date().toISOString()};
+    } else t = await call2(() => Supa.addTicket(o));
+    SUP.tickets.unshift(t);
+    toast(DEMO ? 'โหมดทดลอง: บันทึกในเครื่องนี้เท่านั้น' : 'ส่งถึงร้านแล้ว ร้านจะตอบกลับในหน้านี้');
+    render();
+  } catch(e){ toast(e.message || String(e), 'bad'); btn.disabled = false; }
+}
+async function closeMyTicket(id){
+  try {
+    const t = DEMO ? Object.assign({}, SUP.tickets.find(x => x.id === id), {status:'closed'}) : await call2(() => Supa.closeTicket(id));
+    SUP.tickets = SUP.tickets.map(x => x.id === id ? t : x); render();
+  } catch(e){ toast(e.message || String(e), 'bad'); }
+}
+function openMyReceipt(id){
+  const x = SUP.sales.find(s => s.id === id); if(!x) return;
+  setTimeout(fitInvoice, 0);
+  openModal({title:'ใบเสร็จ ' + x.receipt_no, size:'xl', body:`<div class="inv-stage" id="invStage"><div class="inv-scale" id="invScale">${saleReceiptHTML(x, {systemName:VENDOR.name})}</div></div>`,
+    foot:`<button class="btn" onclick="closeModal()">ปิด</button><div style="flex:1"></div>
+      ${HOSTED ? '' : `<button class="btn" onclick="window.print()">${ic('print')}พิมพ์</button>`}
+      <button class="btn btn-primary" id="imgBtn" onclick="invoiceImage('', '${esc(x.receipt_no)}', &quot;openMyReceipt('${esc(id)}')&quot;)">${ic('share')}บันทึกรูป</button>`});
+}
+// B ซื้อขาด / C ระบบส่วนตัว: ไม่มีวันหมดอายุ · บริการหลังการขาย + แจ้งปัญหาผ่าน LINE
+function supportOwnedView(P){
+  const where = P.k === 'B' ? 'Google Sheet ใน Google Drive ของคุณ' : 'GitHub + Supabase ของคุณ';
+  return `<div class="stack">
+    <div class="grid g4">
+      ${statCard('card', 'แพ็กเกจ', P.name, BIZ_LABEL[BIZ])}
+      ${statCard('check', 'สถานะ', '<span class="badge b-ok" style="font-size:15px">ซื้อขาด</span>', 'ใช้งานได้ตลอด ไม่มีรายเดือน')}
+      ${statCard('door', 'จำนวนห้อง', `${DB.rooms.length} / ${ROOM_LIMIT}`, 'ห้องสูงสุดของแพ็กเกจ')}
+      ${statCard('settings', 'เวอร์ชัน', APP_VERSION, 'ระบบจัดการห้องพัก')}
+    </div>
+    <div class="grid g2" style="align-items:start">
+      <div class="card"><h3>${ic('check')}บริการหลังการขาย</h3>
+        <div class="list">${[
+          ['tool', 'แก้บั๊กฟรี 3 เดือน', 'นับจากวันติดตั้ง'],
+          ['refresh', 'เวอร์ชันใหม่', 'ทักร้านเพื่อขอไฟล์อัปเดต (ข้อมูลเดิมไม่หาย)'],
+          ['lock', 'ข้อมูลเป็นของคุณ', 'เก็บใน ' + where + ' ร้านเข้าไม่ถึง'],
+          ['chat', 'สอบถามการใช้งาน', 'ทักแชท LINE ' + VENDOR.line]].map(([i, t, s]) =>
+          `<div class="row"><div class="avatar">${ic(i)}</div><div class="main"><div class="t">${t}</div><div class="s">${esc(s)}</div></div></div>`).join('')}</div></div>
+      ${ticketFormCard('กด "ส่งถึงร้าน" ระบบจะเปิดแชท LINE ร้านพร้อมข้อความ แล้วกดส่งในแชท')}
+    </div></div>`;
 }
 // @admin-begin (หน้าจัดการลูกค้า: ตัดออกจากชุดขายระบบส่วนตัว)
 const addMonths = (d, m) => { const x = new Date(d + 'T00:00:00'); const day = x.getDate(); x.setMonth(x.getMonth() + m); if(x.getDate() !== day) x.setDate(0); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
@@ -4071,6 +4306,7 @@ VIEWS.admin = () => {
       <div class="search">${ic('search')}<input placeholder="ค้นหาอีเมล / ชื่อ / เบอร์โทร" value="${esc(AD.q)}" oninput="AD.q=this.value;renderAdminList()"></div>
       <div class="grow"></div>
       <button class="btn" onclick="loadAdmin()">${ic('refresh')}รีเฟรช</button>
+      <button class="btn" onclick="openTickets()">${ic('chat')}เรื่องที่ลูกค้าแจ้ง${SUP.adminOpen ? ` <span class="badge b-warn">${SUP.adminOpen}</span>` : ''}</button>
       <button class="btn" onclick="openSales()">${ic('receipt')}รายการรับเงิน</button>
       <button class="btn btn-primary" onclick="openCustomerForm()">${ic('plus')}เพิ่มลูกค้า</button></div>
     <div class="chips" style="margin-bottom:16px">${tabs.map(([k,l,c]) => `<button class="chip ${AD.tab===k?'active':''}" onclick="AD.tab='${k}';render()">${l}<span class="c">${c}</span></button>`).join('')}</div>
@@ -4209,23 +4445,6 @@ async function saveRenew(id){
 
 /* ---------- การชำระเงินของลูกค้า + ใบเสร็จ (แอดมิน) ---------- */
 // ราคาตั้งต้นตามรูปแบบการเช่า × จำนวนเดือน (แก้ในช่องราคาได้ทุกครั้ง) · ราคาปกติ / ราคารุ่นแรก (ลด 20%)
-const PLAN_PRICE = {
-  monthly:{'1':249, '3':699, '6':1299, '12':2390},
-  daily:  {'1':299, '3':849, '6':1549, '12':2899},
-  both:   {'1':359, '3':999, '6':1799, '12':3333}};
-const FOUNDER_PRICE = {
-  monthly:{'1':199, '3':549, '6':999,  '12':1899},
-  daily:  {'1':239, '3':669, '6':1199, '12':2299},
-  both:   {'1':289, '3':799, '6':1399, '12':2599}};
-const isFounder = u => /รุ่นแรก/.test((u && u.note) || '');
-// โปรรุ่นแรก ซื้อ 1 แถม 2 = จ่ายราคา 1 เดือน ได้ 3 เดือน
-function planPrice(p, mode, founder){
-  const m = PLAN_PRICE[mode] ? mode : 'both';
-  if(p === 'promo') return PLAN_PRICE[m]['1'];
-  if(p === 'trial') return 0;
-  const v = (founder ? FOUNDER_PRICE : PLAN_PRICE)[m][p];
-  return v == null ? '' : v;
-}
 const SALE_METHODS = ['โอนเงิน / พร้อมเพย์', 'เงินสด', 'อื่น ๆ'];
 function payFields(price){
   initProof('sale', '');
@@ -4278,40 +4497,6 @@ async function saveSaleForm(uid){
   $('#sfSave').disabled = true;
   try { const s = await recordSale({userId:uid, kind:'new', plan:o.plan, amount:o.amount, paidAt:o.paidAt, method:o.method, expiresAt:o.expiresAt}); renderAdminList(); openSaleReceipt(s.id); }
   catch(e){ toast(e.message || String(e), 'bad'); $('#sfSave').disabled = false; }
-}
-function saleReceiptHTML(x){
-  const s = S(), exp = x.expires_at ? 'ใช้งานได้ถึง ' + dateTH(x.expires_at) : '';
-  const item = (x.kind === 'renew' ? 'ต่ออายุ' : 'ค่าบริการ') + 'ระบบจัดการห้องพัก (สมาชิกออนไลน์)';
-  return `<div class="invoice" id="invoice">
-    <div class="inv-top">
-      <div class="inv-org"><div class="inv-logo">${invLogo(s)}</div><div><div class="inv-brand">${esc(s.systemName || VENDOR.name)}</div><div class="inv-sub">${esc(s.address || '')}${s.phone ? '<br>โทร ' + esc(s.phone) : ''}${s.address || s.phone ? '<br>' : ''}LINE ${esc(VENDOR.line)}</div></div></div>
-      <div class="inv-doc"><div class="inv-type">ใบเสร็จรับเงิน</div><div class="inv-type-en">RECEIPT</div></div>
-    </div>
-    <div class="inv-meta">
-      <div class="inv-box"><div class="k">ลูกค้า</div><div class="v">${esc(x.customer_name || '-')}</div>
-        <div class="k" style="margin-top:6px">อีเมลเข้าระบบ</div><div class="v" style="font-size:15px">${esc(x.email || '-')}</div>${x.phone ? `<div class="k" style="margin-top:6px">โทร</div><div class="v" style="font-size:15px">${esc(x.phone)}</div>` : ''}</div>
-      <div class="inv-box"><table class="inv-kv">
-        <tr><td>เลขที่ใบเสร็จ</td><td>${esc(x.receipt_no)}</td></tr>
-        <tr><td>วันที่รับเงิน</td><td>${dateFullTH(x.paid_at, x.created_at, 1)}</td></tr>
-        <tr><td>ช่องทาง</td><td>${esc(x.method || '-')}</td></tr>
-        ${exp ? `<tr><td>ระยะเวลาใช้งาน</td><td>${exp}</td></tr>` : ''}
-      </table></div>
-    </div>
-    <table class="inv-tbl"><thead><tr><th>#</th><th>รายการ</th><th>รายละเอียด</th><th class="r">จำนวนเงิน (บาท)</th></tr></thead><tbody>
-      <tr><td>1</td><td>${item}</td><td class="d">${esc(x.plan || '')}${x.plan && exp ? ' · ' : ''}${exp}</td><td class="r">${fmt(x.amount)}</td></tr>
-    </tbody></table>
-    <div class="inv-total"><span>รวมเงินที่ได้รับทั้งสิ้น</span><span class="v">${baht(x.amount)}</span></div>
-    <div class="inv-words">(${bahtText(x.amount)})</div>
-    <div class="inv-row"><div class="inv-pay" style="justify-content:space-between"><div><div class="ttl">ได้รับชำระเงินเรียบร้อยแล้ว</div><div class="kv"><span class="k">วันที่ชำระ</span><b>${dateTH(x.paid_at)}</b><span class="k">ช่องทาง</span><b>${esc(x.method || '-')}</b><span class="k">จำนวนเงิน</span><b>${baht(x.amount)}</b></div></div>
-      <div class="stamp">ชำระแล้ว<small>PAID</small></div></div></div>
-    ${x.note ? `<div class="inv-note"><b>หมายเหตุ:</b> ${esc(x.note)}</div>` : ''}
-    <div class="inv-note">ขอบคุณที่ใช้บริการค่ะ</div>
-    <div class="inv-sign">
-      <div><div class="line">${s.signImage && (s.signMode || 'all') !== 'none' ? `<img class="sig-img" src="${s.signImage}" alt="">` : ''}</div>ผู้รับเงิน<br><small>(${esc(s.ownerName || '..............................')})</small></div>
-      <div><div class="line"></div>ผู้ชำระเงิน<br><small>(${esc(x.customer_name || '..............................')})</small></div>
-    </div>
-    <div class="inv-foot">${esc(s.systemName || VENDOR.name)} · LINE ${esc(VENDOR.line)}</div>
-  </div>`;
 }
 function openSaleReceipt(id){
   const x = saleById(id); if(!x) return toast('ไม่พบรายการ', 'bad');
@@ -4378,6 +4563,49 @@ async function deleteCustomer(id){
   try { await call2(() => Supa.admin('delete', {userId:id})); toast('ลบบัญชีแล้ว'); await loadAdmin(); }
   catch(e){ toast(e.message || String(e), 'bad'); }
 }
+/* ---------- เรื่องที่ลูกค้าแจ้ง (จากหน้า บริการ & แพ็กเกจ) ---------- */
+async function loadTicketCount(){
+  try { SUP.adminTickets = await Supa.tickets(); SUP.adminOpen = SUP.adminTickets.filter(t => t.status === 'open').length; renderNav(); }
+  catch(e){}
+}
+async function openTickets(tab){
+  try { await call2(loadTicketCount); } catch(e){}
+  ticketsModal(tab || (SUP.adminOpen ? 'open' : 'all'));
+}
+function ticketsModal(tab){
+  const all = SUP.adminTickets, cnt = k => all.filter(t => t.status === k).length;
+  const list = all.filter(t => tab === 'all' || t.status === tab);
+  const tabs = [['open', 'รอตอบ', cnt('open')], ['answered', 'ตอบแล้ว', cnt('answered')], ['closed', 'ปิดแล้ว', cnt('closed')], ['all', 'ทั้งหมด', all.length]];
+  openModal({title:'เรื่องที่ลูกค้าแจ้ง', size:'lg',
+    body:`<div class="chips" style="margin-bottom:14px">${tabs.map(([k, l, c]) => `<button class="chip ${tab === k ? 'active' : ''}" onclick="ticketsModal('${k}')">${l}<span class="c">${c}</span></button>`).join('')}</div>
+      ${list.length ? `<div class="stack" style="gap:10px">${list.map(t => { const s = TICKET_ST[t.status] || TICKET_ST.open;
+        return `<div style="border:1px solid var(--line);border-radius:var(--r-sm);padding:12px 14px">
+          <div style="display:flex;gap:8px;align-items:flex-start;justify-content:space-between"><div><b>${esc(t.subject)}</b>
+            <div class="sm muted">${esc(t.customer_name || t.email)} · ${esc(t.email)} · ${esc(t.topic || '')} · ${dateFullTH(String(t.created_at).slice(0, 10), t.created_at)}</div></div><span class="badge ${s[1]}">${s[0]}</span></div>
+          ${t.detail ? `<div class="sm" style="white-space:pre-wrap;margin-top:6px">${esc(t.detail)}</div>` : ''}
+          ${t.reply ? `<div style="margin-top:8px;background:var(--ok-bg);border-radius:var(--r-sm);padding:8px 12px" class="sm"><b>ตอบแล้ว:</b> <span style="white-space:pre-wrap">${esc(t.reply)}</span></div>` : ''}
+          <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn btn-sm ${t.status === 'open' ? 'btn-primary' : ''}" onclick="openTicketReply('${t.id}', '${tab}')">${ic('edit')}${t.reply ? 'แก้คำตอบ' : 'ตอบกลับ'}</button></div></div>`; }).join('')}</div>`
+        : emptyBox('chat', tab === 'open' ? 'ไม่มีเรื่องที่รอตอบ' : 'ไม่มีรายการ')}`,
+    foot:`<button class="btn" onclick="closeModal();render()">ปิด</button>`});
+}
+function openTicketReply(id, tab){
+  const t = SUP.adminTickets.find(x => x.id === id); if(!t) return;
+  openModal({title:'ตอบกลับ · ' + (t.customer_name || t.email), size:'sm',
+    body:`<div class="sm muted">${esc(t.topic || '')}</div><b>${esc(t.subject)}</b>${t.detail ? `<div class="sm" style="white-space:pre-wrap;margin:6px 0 12px">${esc(t.detail)}</div>` : '<div style="height:12px"></div>'}
+      ${field('คำตอบ (ลูกค้าเห็นในหน้า บริการ & แพ็กเกจ)', `<textarea id="tkReply" rows="5" maxlength="3000">${esc(t.reply || '')}</textarea>`)}
+      ${field('สถานะ', `<select id="tkStatus">${opts([['answered', 'ตอบแล้ว (รอลูกค้าปิดเรื่อง)'], ['closed', 'ปิดเรื่อง'], ['open', 'รอตอบ']], t.status === 'open' ? 'answered' : t.status)}</select>`)}`,
+    foot:`<button class="btn" onclick="ticketsModal('${tab}')">กลับ</button><button class="btn btn-primary" id="tkSave" onclick="saveTicketReply('${id}', '${tab}')">${ic('check')}บันทึก</button>`});
+}
+async function saveTicketReply(id, tab){
+  const reply = $('#tkReply').value.trim(), status = $('#tkStatus').value;
+  if(status === 'answered' && !reply) return toast('กรุณาพิมพ์คำตอบ', 'bad');
+  $('#tkSave').disabled = true;
+  try {
+    const t = await call2(() => Supa.replyTicket(id, reply, status));
+    SUP.adminTickets = SUP.adminTickets.map(x => x.id === id ? t : x); SUP.adminOpen = SUP.adminTickets.filter(x => x.status === 'open').length;
+    toast('บันทึกแล้ว'); renderNav(); ticketsModal(tab);
+  } catch(e){ toast(e.message || String(e), 'bad'); $('#tkSave').disabled = false; }
+}
 async function saveContact(){
   $('#adContactBtn').disabled = true;
   try { const v = $('#adContact').value; await call2(() => Supa.admin('config', {contact:v})); AD.config.contact = v; toast('บันทึกช่องทางติดต่อแล้ว'); }
@@ -4406,6 +4634,8 @@ async function load(quiet){
     syncAccountUI();
     applyBrand(); render();
     if(STAFF_ON){ startLive(); if(!NT.ready) loadNotifs().catch(() => {}); }
+    // บริการ & แพ็กเกจ: โหลดเรื่องที่ร้านตอบกลับ (ลูกค้า) / นับเรื่องที่ลูกค้าแจ้งเข้ามา (แอดมิน) เพื่อขึ้นตัวเลขที่เมนู
+    if(STAFF_ON && !ME.staff){ if(isAdmin()){ if(typeof loadTicketCount === 'function') loadTicketCount(); } else if(!SUP.loaded) loadSupport(); }
   } catch(e){
     $('#view').innerHTML = `<div class="card">${emptyBox('alert', 'โหลดข้อมูลไม่สำเร็จ: ' + esc((e && e.message) || e), `<button class="btn btn-primary" onclick="load()">ลองอีกครั้ง</button>`)}</div>`;
   } finally { busy(false); $('#splash').classList.add('hide'); }
