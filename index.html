@@ -704,7 +704,7 @@ let ME = {staff:false, uid:'', ownerId:'', name:'', canExp:true, canRep:true, ca
 let STAFF = [];                                                                       // ผู้ดูแลทั้งหมดของหอนี้ (ใช้แสดงชื่อ "บันทึกโดย")
 const HOSTED = !!window.DEMO_HOSTED;   // เว็บเดโมออนไลน์: ไม่มีการพิมพ์/ดาวน์โหลดไฟล์
 // จำนวนห้องสูงสุดต่อบัญชี: A สมาชิกออนไลน์ 20 · B Google Sheet 50 · C ระบบส่วนตัว 100 (ฐานข้อมูลก็ล็อกไว้ด้วย)
-const ROOM_LIMIT = IS_GAS ? 50 : SELF_HOST ? 100 : 20;
+const ROOM_LIMIT = IS_GAS ? 50 : SELF_HOST ? 100 : 30;
 // เก็บรูปมิเตอร์ย้อนหลัง (เดือน): A 12 เดือน (ลบที่เซิร์ฟเวอร์ทุกวัน) · C 24 เดือน (ลบตอนเปิดระบบ) · B เก็บใน Drive ของลูกค้า ไม่ลบ
 const PHOTO_KEEP_MONTHS = IS_GAS ? 0 : SELF_HOST ? 24 : 12;
 let PIN = '';
@@ -4065,8 +4065,15 @@ function renderAdminList(){
         <button class="btn btn-sm" onclick="toggleActive('${u.user_id}')">${u.active ? 'ระงับ' : 'เปิดใช้'}</button>
         <button class="btn-icon" title="ลบบัญชี" onclick="deleteCustomer('${u.user_id}')">${ic('trash')}</button>`}</div></div>`; }).join('')}</div>`;
 }
-const PLANS = [['1','1 เดือน'],['3','3 เดือน'],['6','6 เดือน'],['12','1 ปี'],['trial','ทดลอง 7 วัน'],['none','ไม่มีวันหมดอายุ']];
-const planDate = (p, base) => p === 'none' ? '' : p === 'trial' ? addDays(base, 7) : addMonths(base, +p);
+const PLANS = [['1','1 เดือน'],['3','3 เดือน'],['6','6 เดือน'],['12','1 ปี'],['promo','โปรรุ่นแรก ซื้อ 1 แถม 2 (3 เดือน)'],['trial','ทดลอง 7 วัน'],['none','ไม่มีวันหมดอายุ']];
+const planDate = (p, base) => p === 'none' ? '' : p === 'trial' ? addDays(base, 7) : addMonths(base, p === 'promo' ? 3 : +p);
+// เปลี่ยนแพ็กเกจ/รูปแบบการเช่าในฟอร์มเพิ่มลูกค้า: อัปเดตวันหมดอายุ + ราคาตั้งต้น (โปรรุ่นแรกใส่หมายเหตุ "รุ่นแรก" ไว้เช็กสิทธิ์ตอนต่ออายุ)
+function cfPlan(){
+  const f = $('#custForm'); if(!f || !f.plan) return;
+  $('#cfExp').value = planDate(f.plan.value, todayStr());
+  $('#pyAmt').value = planPrice(f.plan.value, f.bizMode.value);
+  if(f.plan.value === 'promo' && !/รุ่นแรก/.test(f.note.value)) f.note.value = ('รุ่นแรก ' + f.note.value).trim();
+}
 function openCustomerForm(id){
   const u = id ? AD.users.find(x => x.user_id === id) : null;
   openModal({title: u ? 'แก้ไขข้อมูลลูกค้า' : 'เพิ่มบัญชีลูกค้า', size:'sm',
@@ -4076,10 +4083,10 @@ function openCustomerForm(id){
             field('รหัสผ่าน <span class="req">*</span>', `<div style="display:flex;gap:8px"><input name="password" id="cfPw" autocomplete="new-password" value="${genPassword()}" style="flex:1"><button type="button" class="btn" onclick="$('#cfPw').value=genPassword()">สุ่มใหม่</button></div><div class="hint">อย่างน้อย 8 ตัว — ส่งให้ลูกค้าหลังสร้างบัญชี</div>`, 'full')}
       ${field('ชื่อลูกค้า / ชื่อหอพัก', `<input name="displayName" value="${esc(u ? u.display_name : '')}">`)}
       ${field('เบอร์โทร', `<input name="phone" type="tel" value="${esc(u ? u.phone : '')}">`)}
-      ${field('รูปแบบการเช่า', `<select name="bizMode">${opts(Object.entries(BIZ_LABEL), (u && u.biz_mode) || 'both')}</select><div class="hint">ลูกค้าเห็นเฉพาะเมนูของแบบที่เลือก (เปลี่ยนภายหลังได้ ข้อมูลไม่หาย)</div>`, 'full')}
-      ${u ? '' : field('แพ็กเกจ', `<select name="plan" onchange="$('#cfExp').value=planDate(this.value, todayStr());$('#pyAmt').value=PLAN_PRICE[this.value]">${PLANS.map(([k,l]) => `<option value="${k}" ${k==='1'?'selected':''}>${l}</option>`).join('')}</select>`) +
+      ${field('รูปแบบการเช่า', `<select name="bizMode"${u ? '' : ' onchange="cfPlan()"'}>${opts(Object.entries(BIZ_LABEL), (u && u.biz_mode) || 'both')}</select><div class="hint">ลูกค้าเห็นเฉพาะเมนูของแบบที่เลือก (เปลี่ยนภายหลังได้ ข้อมูลไม่หาย)</div>`, 'full')}
+      ${u ? '' : field('แพ็กเกจ', `<select name="plan" onchange="cfPlan()">${PLANS.map(([k,l]) => `<option value="${k}" ${k==='1'?'selected':''}>${l}</option>`).join('')}</select>`) +
         field('ใช้ได้ถึงวันที่', `<input name="expiresAt" id="cfExp" type="date" value="${planDate('1', todayStr())}"><div class="hint">เว้นว่าง = ไม่มีวันหมดอายุ</div>`) +
-        `<div class="field full pay-sec"><b>การชำระเงิน</b></div>` + payFields(PLAN_PRICE['1'])}
+        `<div class="field full pay-sec"><b>การชำระเงิน</b></div>` + payFields(planPrice('1', 'both'))}
       ${field('หมายเหตุ', `<input name="note" value="${esc(u ? u.note : '')}" placeholder="เช่น ชำระแล้ว 1,500 บาท">`, 'full')}
     </form>`,
     foot:`<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn btn-primary" id="cfSave" onclick="saveCustomer('${u ? u.user_id : ''}')">${ic('check')}${u ? 'บันทึก' : 'สร้างบัญชี'}</button>`});
@@ -4127,13 +4134,17 @@ async function copyText(t){
 }
 function openRenew(id){
   const u = AD.users.find(x => x.user_id === id); if(!u) return;
-  const base = u.expires_at && u.expires_at >= todayStr() ? u.expires_at : todayStr();
+  const live = !u.expires_at || u.expires_at >= todayStr();
+  const base = live ? (u.expires_at || todayStr()) : todayStr();
+  // ราคารุ่นแรก (ลด 20%) เฉพาะลูกค้าที่หมายเหตุมีคำว่า "รุ่นแรก" และต่อก่อนหมดอายุ
+  const fd = isFounder(u) && live, mode = u.biz_mode || 'both';
   openModal({title:'ต่ออายุ · ' + (u.display_name || u.email), size:'sm',
-    body:`<p class="sm muted" style="margin-top:0">ปัจจุบัน: ${u.expires_at ? 'ใช้ได้ถึง ' + dateTH(u.expires_at) : 'ไม่มีวันหมดอายุ'} — ต่อจาก ${dateTH(base)}</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${[['1','+1 เดือน'],['3','+3 เดือน'],['6','+6 เดือน'],['12','+1 ปี']].map(([m,l]) => `<button class="btn btn-sm" onclick="$('#rnDate').value=addMonths('${base}',${m});$('#rnDate').dataset.plan='ต่ออายุ ${l.slice(1)}';$('#rnDate').dataset.date=$('#rnDate').value;$('#pyAmt').value=PLAN_PRICE['${m}']">${l}</button>`).join('')}</div>
+    body:`<p class="sm muted" style="margin-top:0">ปัจจุบัน: ${u.expires_at ? 'ใช้ได้ถึง ' + dateTH(u.expires_at) : 'ไม่มีวันหมดอายุ'} — ต่อจาก ${dateTH(base)} · ${esc(BIZ_LABEL[mode] || '')}</p>
+      ${fd ? `<p class="sm" style="margin-top:0">${ic('check')} <b>ลูกค้ารุ่นแรก</b> ใช้ราคาลด 20% (ต่อก่อนหมดอายุ)</p>` : isFounder(u) ? `<p class="sm" style="margin-top:0;color:var(--bad)">ลูกค้ารุ่นแรก แต่หมดอายุแล้ว = เสียสิทธิ์ราคารุ่นแรก ใช้ราคาปกติ</p>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${[['1','+1 เดือน'],['3','+3 เดือน'],['6','+6 เดือน'],['12','+1 ปี']].map(([m,l]) => `<button class="btn btn-sm" onclick="$('#rnDate').value=addMonths('${base}',${m});$('#rnDate').dataset.plan='ต่ออายุ ${l.slice(1)}';$('#rnDate').dataset.date=$('#rnDate').value;$('#pyAmt').value='${planPrice(m, mode, fd)}'">${l} · ${planPrice(m, mode, fd).toLocaleString()}</button>`).join('')}</div>
       <form id="rnForm" class="form-grid" onsubmit="return false">
       ${field('ใช้ได้ถึงวันที่', `<input id="rnDate" type="date" value="${addMonths(base, 1)}" data-plan="ต่ออายุ 1 เดือน" data-date="${addMonths(base, 1)}"><div class="hint">เว้นว่าง = ไม่มีวันหมดอายุ</div>`, 'full')}
-      <div class="field full pay-sec"><b>การชำระเงิน</b></div>${payFields(PLAN_PRICE['1'])}</form>`,
+      <div class="field full pay-sec"><b>การชำระเงิน</b></div>${payFields(planPrice('1', mode, fd))}</form>`,
     foot:`<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn btn-primary" id="rnSave" onclick="saveRenew('${id}')">${ic('check')}บันทึก</button>`});
   redrawPhoto('sale');
 }
@@ -4156,8 +4167,24 @@ async function saveRenew(id){
 }
 
 /* ---------- การชำระเงินของลูกค้า + ใบเสร็จ (แอดมิน) ---------- */
-// ราคาตั้งต้นของแต่ละแพ็กเกจ (แก้ในช่องราคาได้ทุกครั้ง เช่น โปร 299)
-const PLAN_PRICE = {'1':149, '3':399, '6':789, '12':'', 'trial':0, 'none':''};
+// ราคาตั้งต้นตามรูปแบบการเช่า × จำนวนเดือน (แก้ในช่องราคาได้ทุกครั้ง) · ราคาปกติ / ราคารุ่นแรก (ลด 20%)
+const PLAN_PRICE = {
+  monthly:{'1':249, '3':699, '6':1299, '12':2390},
+  daily:  {'1':299, '3':849, '6':1549, '12':2899},
+  both:   {'1':359, '3':999, '6':1799, '12':3333}};
+const FOUNDER_PRICE = {
+  monthly:{'1':199, '3':549, '6':999,  '12':1899},
+  daily:  {'1':239, '3':669, '6':1199, '12':2299},
+  both:   {'1':289, '3':799, '6':1399, '12':2599}};
+const isFounder = u => /รุ่นแรก/.test((u && u.note) || '');
+// โปรรุ่นแรก ซื้อ 1 แถม 2 = จ่ายราคา 1 เดือน ได้ 3 เดือน
+function planPrice(p, mode, founder){
+  const m = PLAN_PRICE[mode] ? mode : 'both';
+  if(p === 'promo') return PLAN_PRICE[m]['1'];
+  if(p === 'trial') return 0;
+  const v = (founder ? FOUNDER_PRICE : PLAN_PRICE)[m][p];
+  return v == null ? '' : v;
+}
 const SALE_METHODS = ['โอนเงิน / พร้อมเพย์', 'เงินสด', 'อื่น ๆ'];
 function payFields(price){
   initProof('sale', '');
