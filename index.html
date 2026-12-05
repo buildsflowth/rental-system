@@ -83,6 +83,12 @@ main{margin-left:var(--side);min-height:100vh;padding-bottom:40px}
 .hamb{display:none}
 #view{padding:26px 32px;max-width:1240px}
 .demo-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 32px 0;max-width:1176px;background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 14px;font-size:13px}
+.demo-pick{display:grid;gap:10px}
+.demo-opt{display:flex;align-items:center;gap:14px;padding:14px;border:1.5px solid var(--line);border-radius:14px;text-decoration:none;color:inherit;background:var(--white)}
+.demo-opt:hover,.demo-opt.on{border-color:var(--brown);background:var(--warn-bg)}
+.demo-opt .demo-ic{flex:none;width:46px;height:46px;border-radius:12px;background:var(--warn-bg);display:grid;place-items:center;color:var(--brown)}
+.demo-opt b{display:block;font-size:15px}
+.demo-opt small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.45}
 .bottom-nav{display:none;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--white);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 .bottom-nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted);text-decoration:none;padding:6px 0;border-radius:10px;cursor:pointer}
 .bottom-nav a.active{color:var(--brown-d);font-weight:600}
@@ -3852,11 +3858,15 @@ function flushLive(){
    ========================================================= */
 function showIntro(){
   try { localStorage.setItem('rent_intro', '1'); } catch(e){}
-  const f = [['receipt','ออกบิลรายเดือนในไม่กี่คลิก','ดึงเลขมิเตอร์เดือนก่อนให้อัตโนมัติ ค่าน้ำแบบตามหน่วยหรือเหมาจ่าย'],
+  const mon = [['receipt','ออกบิลรายเดือนในไม่กี่คลิก','ดึงเลขมิเตอร์เดือนก่อนให้อัตโนมัติ ค่าน้ำแบบตามหน่วยหรือเหมาจ่าย'],
     ['print','ใบแจ้งค่าเช่า / ใบเสร็จ A4','มี QR รับเงิน เลขบัญชี และลายเซ็นผู้ให้เช่า ส่งเป็นรูปทาง LINE ได้'],
-    ['door','บิลแรกเข้า','ค่าเช่าล่วงหน้า เงินประกัน และจดมิเตอร์เริ่มต้น'],
-    ['chart','รายงานสรุปยอด','รายรับ รายจ่าย ยอดค้าง และกำไรสุทธิ รายเดือน/รายปี'],
-    ['users','ผู้เช่า ห้องพัก แจ้งซ่อม','ครบในที่เดียว ใช้ได้ทั้งมือถือ แท็บเล็ต และคอมพิวเตอร์']];
+    ['door','บิลแรกเข้า','ค่าเช่าล่วงหน้า เงินประกัน และจดมิเตอร์เริ่มต้น']];
+  const day = [['calendar','ปฏิทินห้องว่าง + ราคา','เห็นทุกห้องทุกคืน ราคาวันธรรมดา/สุดสัปดาห์/เทศกาล กดจองได้ทันที'],
+    ['bed','จอง เช็กอิน เช็กเอาต์','รับมัดจำ เงินประกัน หักค่าเสียหาย กันจองห้องซ้อนอัตโนมัติ'],
+    ['refresh','ห้องรอทำความสะอาด','รู้ทันทีว่าห้องไหนพร้อมขายต่อ']];
+  const f = [...(BIZ === 'daily' ? day : BIZ === 'monthly' ? mon : [mon[0], mon[1], day[0], day[1]]),
+    ['chart','รายงานสรุปยอด', BIZ === 'monthly' ? 'รายรับ รายจ่าย ยอดค้าง และกำไรสุทธิ รายเดือน/รายปี' : 'รายรับ รายจ่าย กำไร แยกรายวัน/รายเดือน/รวม'],
+    ['users', BIZ === 'daily' ? 'ลูกค้ารายวัน ห้องพัก แจ้งซ่อม' : 'ผู้เช่า ห้องพัก แจ้งซ่อม','ครบในที่เดียว ใช้ได้ทั้งมือถือ แท็บเล็ต และคอมพิวเตอร์']];
   openModal({title:'ยินดีต้อนรับสู่เวอร์ชันทดลอง', size:'sm',
     body:`<p style="margin-top:0">${SUPA_CFG ? 'ระบบจัดการห้องพัก รายวัน รายเดือน รีสอร์ท โรงแรม อพาร์ทเมนท์ ออนไลน์ เปิดได้ทุกเครื่องทั้งมือถือและคอมพิวเตอร์' : 'ระบบจัดการห้องพักที่ใช้ Google Sheet เป็นฐานข้อมูล'} ข้อมูลในเดโมนี้เป็นตัวอย่าง ลองกดใช้งานได้ทุกเมนู</p>
       <div class="list">${f.map(([i,t,s]) => `<div class="row" style="padding:10px 0"><div class="avatar">${ic(i)}</div><div class="main"><div class="t">${t}</div><div class="s">${s}</div></div></div>`).join('')}</div>`,
@@ -4361,6 +4371,8 @@ async function load(quiet){
     setBiz(DEMO ? (location.search.match(/[?&]mode=(daily|monthly)/) || [])[1]
       : d.account && !d.account.is_admin ? d.account.biz_mode
       : IS_GAS ? DB.settings.bizMode : SELF_HOST ? SUPA_CFG.bizMode : 'both');
+    // ทดลองแบบรายเดือน: ซ่อนห้อง/การจองรายวันในข้อมูลตัวอย่าง ให้เหมือนหอพักจริง (ไม่ลบข้อมูลในเครื่อง)
+    if(DEMO && BIZ === 'monthly'){ DB.rooms = DB.rooms.filter(r => rentMode(r) !== 'daily'); DB.stays = []; }
     LIVE_DIRTY = false;
     if(STAFF_ON) applyRole();
     syncAccountUI();
@@ -4372,6 +4384,16 @@ async function load(quiet){
 }
 document.addEventListener('keydown', e => { if(e.key === 'Escape'){ if($('#lightbox').classList.contains('show')) return closePhoto(); if($('#confirmBox').classList.contains('show')) $('#cfNo').click(); else closeModal(); } });
 function startDemo(){ location.href = location.pathname + '?demo=1'; }
+// ทดลองใช้: เปิด ?demo=1 เฉย ๆ จะให้เลือกรูปแบบก่อน (รายเดือน / รายวัน / ทั้งสองแบบ) · ลิงก์ตรง ?demo=1&mode=monthly|daily|both
+const DEMO_MODE = DEMO ? ((location.search.match(/[?&]mode=(daily|monthly|both)/) || [])[1] || '') : '';
+function demoPick(){
+  const opt = [['monthly', 'door', 'หอพัก / อพาร์ทเมนท์ (รายเดือน)', 'ออกบิลค่าน้ำ-ไฟ ใบแจ้งหนี้/ใบเสร็จ ผู้เช่า สัญญา เงินประกัน'],
+    ['daily', 'bed', 'รีสอร์ท / โรงแรม (รายวัน)', 'ปฏิทินห้องว่าง จอง เช็กอิน-เช็กเอาต์ มัดจำ ทำความสะอาด'],
+    ['both', 'home', 'รายวัน + รายเดือน', 'ครบทุกเมนู ห้องเดียวสลับรายวัน/รายเดือนได้']];
+  openModal({title:'อยากทดลองระบบแบบไหน?', size:'sm',
+    body:`<p class="muted sm" style="margin:0 0 12px">เลือกให้ตรงกับที่พักของคุณ เปลี่ยนแบบได้ตลอดจากปุ่มด้านบน</p><div class="demo-pick">${opt.map(([m, i, t, d]) =>
+      `<a class="demo-opt${DEMO_MODE === m ? ' on' : ''}" href="${location.pathname}?demo=1&mode=${m}"><span class="demo-ic">${ic(i)}</span><span><b>${t}</b><small>${d}</small></span></a>`).join('')}</div>`});
+}
 function exitDemo(){ location.href = location.pathname; }
 /* ---------- ปุ่มแสดง/ซ่อนรหัสผ่าน: ใส่ให้ทุกช่องรหัสผ่านอัตโนมัติ ---------- */
 const EYE_ON = '<svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -4399,9 +4421,10 @@ addEyes();
 (function init(){
   if(!LIVE) $('#demoBanner').classList.remove('hide');
   if(DEMO && SUPA_CFG){
-    $('#demoBanner').insertAdjacentHTML('beforeend', `<button class="btn btn-sm btn-primary" onclick="exitDemo()">${ic('lock')}เข้าสู่ระบบจริง</button>`);
+    $('#demoBanner').insertAdjacentHTML('beforeend', `<button class="btn btn-sm" onclick="demoPick()">${ic('refresh')}เปลี่ยนรูปแบบ: ${{monthly:'รายเดือน', daily:'รายวัน', both:'รายวัน+รายเดือน'}[DEMO_MODE || 'both']}</button><button class="btn btn-sm btn-primary" onclick="exitDemo()">${ic('lock')}เข้าสู่ระบบจริง</button>`);
     let seen = false; try { seen = !!localStorage.getItem('rent_intro'); } catch(e){}
-    if(!seen && typeof showIntro === 'function') setTimeout(showIntro, 700);
+    if(!DEMO_MODE) setTimeout(demoPick, 500);
+    else if(!seen && typeof showIntro === 'function') setTimeout(showIntro, 700);
   }
   if(HOSTED){ let seen = false; try { seen = !!localStorage.getItem('rent_intro'); } catch(e){}
     if(!seen) setTimeout(showIntro, 700); }
