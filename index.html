@@ -5052,20 +5052,22 @@ function qrSmall(src){
 async function vdQrPick(input){
   const f = input.files && input.files[0]; input.value = ''; if(!f) return;
   if(!/^image\//.test(f.type)) return toast('กรุณาเลือกไฟล์รูปภาพ', 'bad');
-  const d = await qrSmall(await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }));
-  if(!d) return toast('เปิดรูปไม่ได้', 'bad');
+  const raw = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(''); fr.readAsDataURL(f); });
+  // ไฟล์เล็ก (PNG/JPEG ≤ 400KB) ใช้ไฟล์ต้นฉบับตรง ๆ ไม่ผ่านการย่อ = ไม่มีทางถูกตัด
+  const d = /^data:image\/(png|jpeg);base64,/.test(raw) && f.size <= 400000 ? raw : await qrSmall(raw);
+  if(!d) return toast('เปิดรูปไม่ได้ ลองบันทึกรูป QR เป็น PNG/JPG แล้วแนบใหม่', 'bad');
   VD_QR = d; vdQrDraw(); toast('แนบ QR แล้ว กด บันทึก เพื่อใช้จริง');
 }
 async function payFromSettings(){
   const s = S(), f = $('#piForm');
   if(!s.accountNo && !s.promptPay && !s.qrImage) return toast('ยังไม่ได้ตั้งค่าบัญชีรับเงินของบัญชีนี้', 'bad');
   ['bankName', 'accountName', 'accountNo', 'promptPay'].forEach(k => { f[k].value = s[k] || ''; });
-  if(s.qrImage){ VD_QR = await qrSmall(s.qrImage); vdQrDraw(); }
-  toast('ดึงข้อมูล' + (s.qrImage ? ' + QR' : '') + 'แล้ว ตรวจสอบแล้วกดบันทึก');
+  let q = '';
+  if(s.qrImage){ q = String(s.qrImage).length <= 540000 && /^data:image\/(png|jpeg);base64,/.test(s.qrImage) ? s.qrImage : await qrSmall(s.qrImage); if(q){ VD_QR = q; vdQrDraw(); } }
+  toast('ดึงข้อมูล' + (q ? ' + QR' : s.qrImage ? ' (ดึงรูป QR ไม่ได้ กด แนบรูป QR เอง)' : '') + 'แล้ว ตรวจสอบแล้วกดบันทึก');
 }
 async function savePayInfo(){
-  const o = Object.assign(formObj($('#piForm')), {qr:vdQrCur()});
-  $('#piSave').disabled = true;
+  const o = Object.assign(formObj($('#piForm')), {qr:vdQrCur()});  $('#piSave').disabled = true;
   try { await call2(() => Supa.setConfig('pay_info', JSON.stringify(o))); Object.assign(PAY_INFO, o); VD_QR = null; vdQrDraw(); toast('บันทึกช่องทางรับเงินแล้ว'); }
   catch(e){ toast(e.message || String(e), 'bad'); }
   finally { $('#piSave').disabled = false; }
