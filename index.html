@@ -31,6 +31,16 @@
   --sh:0 1px 2px rgba(80,55,30,.05),0 6px 20px rgba(80,55,30,.06);
   --side:256px;
 }
+/* โทนสีที่ผู้ใช้เลือก (ตั้งค่าระบบ → การแสดงผล) · ค่าตั้งต้น = น้ำตาล */
+html[data-theme=blue]{--bg:#F3F6FA;--egg:#E9EFF7;--beige:#DCE5F0;--beige-2:#BFCDE0;--brown:#3F6A9B;--brown-d:#2F5380;--brown-dd:#1E3554;--text:#22303F;--muted:#6E7C8C;--line:#E1E7EF;--sh:0 1px 2px rgba(30,50,80,.05),0 6px 20px rgba(30,50,80,.07)}
+html[data-theme=green]{--bg:#F4F7F1;--egg:#EAF0E3;--beige:#DCE6D2;--beige-2:#C2D2B2;--brown:#5E7F4A;--brown-d:#476539;--brown-dd:#2D4224;--text:#2A3324;--muted:#77846D;--line:#E2E9DA;--sh:0 1px 2px rgba(40,60,30,.05),0 6px 20px rgba(40,60,30,.07)}
+html[data-theme=pink]{--bg:#FBF4F5;--egg:#F6E8EB;--beige:#EED7DC;--beige-2:#DFB9C1;--brown:#A85A6B;--brown-d:#8A4555;--brown-dd:#5A2C37;--text:#3D2A2F;--muted:#8F7479;--line:#EFE0E3;--sh:0 1px 2px rgba(90,40,50,.05),0 6px 20px rgba(90,40,50,.07)}
+html[data-theme=gray]{--bg:#F5F5F4;--egg:#ECECEA;--beige:#E0DFDC;--beige-2:#C9C7C2;--brown:#4A4A48;--brown-d:#333331;--brown-dd:#1F1F1E;--text:#262625;--muted:#7B7A77;--line:#E5E4E1;--sh:0 1px 2px rgba(0,0,0,.05),0 6px 20px rgba(0,0,0,.07)}
+.ui-opts{display:flex;gap:6px;max-width:440px}
+.ui-opt{flex:1 1 0;min-width:0;border:1.5px solid var(--line);background:var(--white);border-radius:12px;padding:8px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;color:var(--text);white-space:nowrap}
+.ui-opt.on{border-color:var(--brown);background:var(--egg);font-weight:600}
+.ui-opt .aa{font-weight:600;line-height:1.1}
+.ui-sw{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:'IBM Plex Sans Thai',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -88,7 +98,7 @@ button.nav-sec:hover{background:var(--egg);color:var(--text)}
 .side-foot{padding:14px 20px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
 .overlay{position:fixed;inset:0;background:rgba(40,28,18,.35);z-index:45;opacity:0;pointer-events:none;transition:opacity .2s}
 .overlay.show{opacity:1;pointer-events:auto}
-main{margin-left:var(--side);min-height:100vh;padding-bottom:40px}
+main{margin-left:var(--side);min-height:100vh;min-height:calc(100vh / var(--zm, 1));padding-bottom:40px}
 .topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;display:flex;align-items:center;gap:12px;padding:14px 32px;background:rgba(250,246,239,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .topbar h1{font-size:20px;font-weight:600;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hamb{display:none}
@@ -202,7 +212,7 @@ main{margin-left:var(--side);min-height:100vh;padding-bottom:40px}
 
 input,select,textarea{width:100%;border:1px solid var(--beige-2);background:var(--white);border-radius:12px;padding:9px 12px;font-size:16px;outline:none;transition:border-color .15s,box-shadow .15s;min-height:42px}
 textarea{min-height:76px;resize:vertical}
-input:focus,select:focus,textarea:focus{border-color:var(--brown);box-shadow:0 0 0 3px rgba(139,106,78,.14)}
+input:focus,select:focus,textarea:focus{border-color:var(--brown);box-shadow:0 0 0 3px rgba(139,106,78,.14);box-shadow:0 0 0 3px color-mix(in srgb, var(--brown) 16%, transparent)}
 input[readonly]{background:var(--egg)}
 .field{display:block}
 .field>span{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
@@ -297,7 +307,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
 /* modal */
 .modal{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(40,28,18,.38)}
 .modal.show{display:flex}
-.modal-card{background:var(--white);border-radius:20px;width:100%;max-width:620px;max-height:calc(100vh - 40px);display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(40,28,18,.25);animation:pop .18s ease}
+.modal-card{background:var(--white);border-radius:20px;width:100%;max-width:620px;max-height:calc(100vh - 40px);max-height:calc(100vh / var(--zm, 1) - 40px);display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(40,28,18,.25);animation:pop .18s ease}
 .modal-card.lg{max-width:780px}
 .modal-card.sm{max-width:420px}
 .modal-head{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
@@ -308,7 +318,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}
 @keyframes pop{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
 @media (max-width:600px){
   .modal{padding:0;align-items:flex-end}
-  .modal-card,.modal-card.lg,.modal-card.sm{max-width:none;border-radius:20px 20px 0 0;max-height:94vh}
+  .modal-card,.modal-card.lg,.modal-card.sm{max-width:none;border-radius:20px 20px 0 0;max-height:94vh;max-height:calc(94vh / var(--zm, 1))}
   .modal-foot{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
   .modal-foot .btn{flex:1}
 }
@@ -537,8 +547,23 @@ img.ph-missing{opacity:.3}
   .inv-scale{transform:none!important}
   .modal,.modal-card{background:none!important;box-shadow:none!important;animation:none!important}
   #invoice{position:fixed;left:0;top:0;width:210mm;min-height:0;height:297mm;box-shadow:none;padding:10mm 15mm 6mm;overflow:hidden}
+  html{zoom:1!important}
 }
 </style>
+<script>
+// การแสดงผลต่อเครื่อง (ขนาดตัวอักษร + โทนสี) ใส่ตั้งแต่ก่อนวาดหน้า กันหน้ากระพริบ
+var UI_FS = {xs:['เล็กมาก', .85], s:['เล็ก', .92], m:['ปกติ', 1], l:['ใหญ่', 1.1], xl:['ใหญ่มาก', 1.2]};
+var UI_TH = {brown:['น้ำตาล', '#8B6A4E', '#FAF6EF'], blue:['น้ำเงิน', '#3F6A9B', '#F3F6FA'], green:['เขียว', '#5E7F4A', '#F4F7F1'], pink:['ชมพู', '#A85A6B', '#FBF4F5'], gray:['เทาเข้ม', '#4A4A48', '#F5F5F4']};
+function uiPrefs(){ var p = {}; try { p = JSON.parse(localStorage.getItem('rent_ui') || '{}') || {}; } catch(e){} return {fs: UI_FS[p.fs] ? p.fs : 'm', th: UI_TH[p.th] ? p.th : 'brown'}; }
+function applyUI(){
+  var p = uiPrefs(), h = document.documentElement;
+  h.style.zoom = UI_FS[p.fs][1] === 1 ? '' : UI_FS[p.fs][1];
+  h.style.setProperty('--zm', UI_FS[p.fs][1]);
+  if(p.th === 'brown') h.removeAttribute('data-theme'); else h.setAttribute('data-theme', p.th);
+  var m = document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute('content', UI_TH[p.th][2]);
+}
+applyUI();
+</script>
 </head>
 <body>
 <div class="loadbar" id="loadbar"></div>
@@ -2545,8 +2570,8 @@ function barChart(data){
     const cx = pl + i*cw + cw/2, x1 = cx - bw - 2, x2 = cx + 2;
     const hR = d.recv/max*ih, hO = d.out/max*ih, hE = d.exp/max*ih;
     g += `<g><title>${TH_M[i]}\nรับแล้ว ${fmt(d.recv)}\nค้างชำระ ${fmt(d.out)}\nรายจ่าย ${fmt(d.exp)}</title>`;
-    if(hO > 0) g += `<rect x="${x1}" y="${y(d.recv+d.out)}" width="${bw}" height="${hO}" rx="3" fill="#DFCDAF"/>`;
-    if(hR > 0) g += `<rect x="${x1}" y="${y(d.recv)}" width="${bw}" height="${hR}" rx="3" fill="#8B6A4E"/>`;
+    if(hO > 0) g += `<rect x="${x1}" y="${y(d.recv+d.out)}" width="${bw}" height="${hO}" rx="3" style="fill:var(--beige-2)"/>`;
+    if(hR > 0) g += `<rect x="${x1}" y="${y(d.recv)}" width="${bw}" height="${hR}" rx="3" style="fill:var(--brown)"/>`;
     if(hE > 0) g += `<rect x="${x2}" y="${y(d.exp)}" width="${bw}" height="${hE}" rx="3" fill="#C9A27A" opacity=".55"/>`;
     g += `<rect x="${pl+i*cw}" y="${pt}" width="${cw}" height="${ih}" fill="transparent"/></g>`;
     g += `<text x="${cx}" y="${H-10}" text-anchor="middle" font-size="11.5" fill="#8E7D6D">${TH_MS[i]}</text>`;
@@ -2909,6 +2934,7 @@ VIEWS.settings =() => { if(ME.staff) return staffAccountView(); const s = S(); r
       <p class="sm muted" style="margin-top:0">${IS_GAS ? 'ข้อมูลทั้งหมดถูกเก็บใน Google Sheet ของคุณ สามารถดาวน์โหลดสำเนาเป็นไฟล์ JSON ได้' : IS_SUPA ? 'ข้อมูลทั้งหมดถูกเก็บในฐานข้อมูล Supabase ของคุณ สามารถดาวน์โหลดสำเนาเป็นไฟล์ JSON ได้' : 'โหมดทดลอง: ข้อมูลอยู่ในเบราว์เซอร์นี้เท่านั้น'}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="backupJSON()">${ic('download')}ดาวน์โหลดข้อมูล (JSON)</button>${!LIVE?`<button class="btn btn-danger" onclick="resetDemo()">รีเซ็ตข้อมูลทดลอง</button>`:''}</div>
       ${IS_GAS ? '<p class="hint" style="margin-bottom:0">สำรองทั้งไฟล์ได้ที่ Google Sheet เมนู <b>ระบบห้องพัก → สำรองข้อมูลตอนนี้</b> หรือเปิดสำรองอัตโนมัติทุกสัปดาห์</p>' : ''}</div>
+    ${uiCard()}
     ${clearCard()}
     ${LIVE ? `<div class="card"><h3>${ic('settings')}เกี่ยวกับระบบ</h3>
       <p class="sm muted" style="margin-top:0">ระบบจัดการห้องพัก รายวัน รายเดือน เวอร์ชัน <b>${APP_VERSION}</b><br>
@@ -3907,7 +3933,24 @@ function staffAccountView(){
   return `<div class="stack"><div class="card"><h3>${ic('users')}บัญชีของฉัน</h3>
     <p style="margin-top:0">${esc(ME.name)} · ผู้ดูแลหอ <b>${esc(S().systemName || '')}</b><br><span class="sm muted">เข้าระบบด้วย ${esc(ME.login)} · ลืม PIN หรือต้องการเปลี่ยน PIN ให้ติดต่อเจ้าของหอ</span></p>
     <div class="sm muted" style="margin-bottom:12px">ทำได้: จดมิเตอร์ ออกบิล รับเงิน ผู้เช่า แจ้งซ่อม${ME.canRep ? ' · ดูรายงาน' : ''}${ME.canExp ? ' · รายจ่าย' : ''}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="openNotifSettings()">${ic('settings')}ตั้งค่าแจ้งเตือน</button><button class="btn btn-danger" onclick="logout()">ออกจากระบบ</button></div></div></div>`;
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="openNotifSettings()">${ic('settings')}ตั้งค่าแจ้งเตือน</button><button class="btn btn-danger" onclick="logout()">ออกจากระบบ</button></div></div>${uiCard()}</div>`;
+}
+// การ์ด "การแสดงผล": ขนาดตัวอักษร 5 ระดับ + โทนสี 5 แบบ (จำไว้ในเครื่องนี้ ไม่กระทบผู้ใช้คนอื่น)
+function uiCard(){
+  const p = uiPrefs();
+  return `<div class="card" id="uiCard"><h3>🎨 การแสดงผล</h3>
+    <p class="sm muted" style="margin-top:0">ปรับได้ทันที จำไว้ในเครื่องนี้ (มือถือ/แท็บเล็ตแต่ละเครื่องตั้งแยกกันได้)</p>
+    <div class="b" style="margin-bottom:6px">ขนาดตัวอักษร</div>
+    <div class="ui-opts" style="margin-bottom:14px">${Object.entries(UI_FS).map(([k, v]) => `<button class="ui-opt ${p.fs === k ? 'on' : ''}" onclick="setUI('fs','${k}')"><span class="aa" style="font-size:${Math.round(16 * v[1])}px">ก</span><span class="xs">${v[0]}</span></button>`).join('')}</div>
+    <div class="b" style="margin-bottom:6px">โทนสี</div>
+    <div class="ui-opts">${Object.entries(UI_TH).map(([k, v]) => `<button class="ui-opt ${p.th === k ? 'on' : ''}" onclick="setUI('th','${k}')"><span class="ui-sw" style="background:${v[1]}"></span><span class="xs">${v[0]}</span></button>`).join('')}</div>
+  </div>`;
+}
+function setUI(k, v){
+  const p = uiPrefs(); p[k] = v;
+  try { localStorage.setItem('rent_ui', JSON.stringify(p)); } catch(e){}
+  applyUI();
+  const el = $('#uiCard'); if(el) el.outerHTML = uiCard();
 }
 
 /* =========================================================
