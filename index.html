@@ -3917,7 +3917,7 @@ const NT = {
   list:[], seenAt:'', shown:{}, ready:false,
   reset(){ this.list = []; this.seenAt = ''; this.shown = {}; this.ready = false; $('#ntfs').innerHTML = ''; renderBell(); }
 };
-const NTF_ICON = {bill:'📝', pay:'💰', tenant:'👤', repair:'🔧', security:'🚨', daily:'⏰', account:'⚠️', stay:'🛏️', clean:'🧹', renew:'💳', renewed:'✅'};
+const NTF_ICON = {bill:'📝', pay:'💰', tenant:'👤', repair:'🔧', security:'🚨', daily:'⏰', account:'⚠️', stay:'🛏️', clean:'🧹', renew:'💳', renewed:'✅', ticket:'💬', ann:'📢', summary:'📊'};
 function ntfPrefs(){ try { return Object.assign({sound:true, quiet:true, qs:22, qe:7}, JSON.parse(localStorage.getItem('rent_ntf') || '{}')); } catch(e){ return {sound:true, quiet:true, qs:22, qe:7}; } }
 function setNtfPrefs(p){ try { localStorage.setItem('rent_ntf', JSON.stringify(p)); } catch(e){} }
 const unreadN = () => NT.list.filter(x => !NT.seenAt || x.updated_at > NT.seenAt).length;
@@ -3980,9 +3980,23 @@ function followLink(link){
     if(!vendorView()) return setViewAs('vendor');
     cur = 'admin'; render(); if(typeof loadAdmin === 'function') loadAdmin(); return;
   }
+  if(k === 'admin'){   // หน้าผู้ขาย แท็บ ภาพรวม/ลูกค้า/ใบแจ้งหนี้/เรื่องที่ลูกค้าแจ้ง
+    if(!isAdmin()) return;
+    closeModal(); AD.vtab = id || 'overview';
+    if(id === 'tickets') AD.ttab = 'open';
+    if(id === 'invoices') AD.itab = 'open';
+    if(!vendorView()) return setViewAs('vendor');
+    cur = 'admin'; render(); if(typeof loadAdmin === 'function') loadAdmin(); return;
+  }
+  if(k === 'ann'){   // ประกาศจากผู้ขาย: เปิดอ่านเต็ม
+    const a = (DB.anns || []).find(x => String(x.id) === id);
+    if(!a) return openNotifs();
+    return openModal({title:'📢 ' + a.title, size:'sm', body:`<div style="white-space:pre-wrap;line-height:1.7">${esc(a.body || '')}</div>`,
+      foot:`<div style="flex:1"></div><button class="btn btn-primary" onclick="closeModal()">ปิด</button>`});
+  }
   if(k === 'bill'&& id && DB.bills.find(b => b.id === id)) return openInvoice(id);
   if(k === 'stay' && id && DB.stays.find(s => s.id === id)) return openStay(id);
-  const page = {bill:'bills', bills:'bills', pay:'bills', tenant:'tenants', tenants:'tenants', repair:'repairs', settings:'settings', stay:'stays', stays:'stays', cleaning:'cleaning', support:'support'}[k];
+  const page = {bill:'bills', bills:'bills', pay:'bills', tenant:'tenants', tenants:'tenants', repair:'repairs', repairs:'repairs', reports:'reports', settings:'settings', stay:'stays', stays:'stays', cleaning:'cleaning', support:'support'}[k];
   if(page && pageAllowed(page)){ closeModal(); go(page); }
 }
 async function openNotifs(){
