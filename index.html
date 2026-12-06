@@ -3718,8 +3718,8 @@ const OWNER_PAGES = ['payment'];
 const DAILY_PAGES = ['calendar','stays','cleaning','guests'];
 const MONTHLY_PAGES = ['bills','tenants','history'];
 // แอดมินร้าน (เจ้าของระบบ) เลือกเข้าได้ 2 ส่วน: 'user' = ระบบห้องพักของตัวเอง · 'vendor' = ผู้ขายระบบ
-// ถามทุกครั้งที่เปิดแอป/เข้าสู่ระบบ (จำไว้ระหว่างเปิดแท็บนั้น) · สลับได้ตลอดจากเมนูข้าง
-let VIEW_AS = '';
+// ถามเฉพาะตอนเพิ่งกดเข้าสู่ระบบ · เปิดแอปครั้งต่อไปเข้าส่วนที่ใช้ล่าสุดเลย · สลับได้ตลอดจากเมนูข้าง / ปุ่ม ⇆
+let VIEW_AS = '', JUST_LOGIN = false;
 const vendorView = () => isAdmin() && VIEW_AS === 'vendor';
 const homePage = () => vendorView() ? 'admin' : 'dashboard';
 function pickViewAs(){
@@ -3727,9 +3727,11 @@ function pickViewAs(){
   if(DEMO_VENDOR){ if(!VIEW_AS) VIEW_AS = 'vendor'; return; }
   let s = '', last = '';
   try { s = sessionStorage.getItem('rent_view') || ''; last = localStorage.getItem('rent_view_last') || ''; } catch(e){}
-  if(s){ VIEW_AS = s; return; }
+  const ask = JUST_LOGIN; JUST_LOGIN = false;
+  if(s && !ask){ VIEW_AS = s; return; }
   VIEW_AS = last || 'user';
-  setTimeout(openViewPicker, 300);
+  try { sessionStorage.setItem('rent_view', VIEW_AS); } catch(e){}
+  if(ask) setTimeout(openViewPicker, 300);
 }
 function openViewPicker(){
   if(!isAdmin()) return;
@@ -4236,7 +4238,7 @@ async function unlock(){
     const mail = $('#loginEmail').value.trim(), pass = $('#loginPass').value;
     if(!mail || !pass) return toast('กรุณากรอกอีเมลและรหัสผ่าน', 'bad');
     busy(true);
-    try { await Supa.signIn(mail, pass); $('#loginPass').value = ''; }
+    try { await Supa.signIn(mail, pass); $('#loginPass').value = ''; JUST_LOGIN = true; }
     catch(e){ toast(/invalid/i.test((e && e.message) || '') ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' + (STAFF_ON ? ' (ผู้ดูแลหอ: ใส่แค่เบอร์โทรหรือชื่อผู้ใช้ ไม่ต้องมี @)' : '') : 'เข้าสู่ระบบไม่สำเร็จ: ' + ((e && e.message) || e), 'bad'); return; }
     finally { busy(false); }
     return load();
