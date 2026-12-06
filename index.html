@@ -2747,10 +2747,18 @@ function resizeImage(file, max=900){
       img.src = fr.result; };
     fr.readAsDataURL(file); });
 }
+// ตรวจว่าไฟล์รูปครบทั้งไฟล์ (JPEG ต้องจบด้วย FFD9 · PNG ต้องมี IEND) ไฟล์ที่ดาวน์โหลดไม่ครบจะแสดงครึ่งรูป/สีเทาด้านล่าง
+function imgComplete(d){
+  const m = /^data:image\/(png|jpeg);base64,(.+)$/.exec(d || ''); if(!m) return true;
+  try { const t = atob(m[2].slice(-24)); return m[1] === 'png' ? t.includes('IEND') : /\xFF\xD9[\x00\s]*$/.test(t); } catch(e){ return true; }
+}
 async function uploadQR(input){
   const f = input.files && input.files[0]; if(!f) return;
   if(!/^image\//.test(f.type)) return toast('กรุณาเลือกไฟล์รูปภาพ', 'bad');
-  try { const d = await resizeImage(f); const r = await call('UploadQR', d); DB.settings.qrImage = r; toast('อัปโหลด QR Code แล้ว'); render(); }
+  try {
+    const raw = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(''); fr.readAsDataURL(f); });
+    if(!imgComplete(raw)) return toast('ไฟล์รูป QR นี้ไม่สมบูรณ์ (ส่วนล่างของรูปหาย) กรุณาบันทึกรูป QR ใหม่จากแอปธนาคาร หรือแคปหน้าจอแล้วแนบใหม่', 'bad');
+    const d = await resizeImage(f); const r = await call('UploadQR', d); DB.settings.qrImage = r; toast('อัปโหลด QR Code แล้ว'); render(); }
   catch(e){ console.error(e); } finally { input.value = ''; }
 }
 async function removeQR(){ if(!await confirmBox('ลบรูป QR Code?', {danger:true, yes:'ลบ'})) return; try { await call('RemoveQR'); DB.settings.qrImage = ''; toast('ลบรูปแล้ว'); render(); } catch(e){} }
@@ -5053,6 +5061,7 @@ async function vdQrPick(input){
   const f = input.files && input.files[0]; input.value = ''; if(!f) return;
   if(!/^image\//.test(f.type)) return toast('กรุณาเลือกไฟล์รูปภาพ', 'bad');
   const raw = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(''); fr.readAsDataURL(f); });
+  if(!imgComplete(raw)) return toast('ไฟล์รูป QR นี้ไม่สมบูรณ์ (ส่วนล่างของรูปหาย) กรุณาบันทึกรูป QR ใหม่จากแอปธนาคาร หรือแคปหน้าจอ QR แล้วแนบใหม่', 'bad');
   // ไฟล์เล็ก (PNG/JPEG ≤ 400KB) ใช้ไฟล์ต้นฉบับตรง ๆ ไม่ผ่านการย่อ = ไม่มีทางถูกตัด
   const d = /^data:image\/(png|jpeg);base64,/.test(raw) && f.size <= 400000 ? raw : await qrSmall(raw);
   if(!d) return toast('เปิดรูปไม่ได้ ลองบันทึกรูป QR เป็น PNG/JPG แล้วแนบใหม่', 'bad');
