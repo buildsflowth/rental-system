@@ -78,7 +78,10 @@ p.s{text-align:center;color:var(--muted);margin:0 auto 32px;max-width:720px}
 .plan .btn{margin-top:auto}
 .terms{width:100%;border-collapse:collapse;font-size:15px;margin-top:4px}
 .terms td{padding:6px 0;border-top:1px dashed var(--line)}
-.terms td:last-child{text-align:right;font-weight:700}
+.terms td:nth-child(2){text-align:right;font-weight:700}
+.terms td.o{width:1%;padding-left:10px;text-align:right}
+.terms a.buy{display:inline-block;white-space:nowrap;font-size:13px;font-weight:700;color:var(--brand);border:1px solid var(--brand);border-radius:999px;padding:3px 12px;text-decoration:none}
+.terms a.buy:hover{background:var(--brand);color:#fff}
 .promo{margin-top:22px;background:linear-gradient(135deg,#8B6A4E,#6F523A);color:#fff;border:0;display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:center}
 .promo h3{margin:6px 0;font-size:24px}
 .promo p{margin:0;opacity:.9}
@@ -156,7 +159,7 @@ footer a:hover{color:var(--brand)}
     <p class="s">ราคาตามรูปแบบที่พักของคุณ · เลือกได้ทั้งแบบรายเดือนออนไลน์ หรือซื้อขาดใช้ตลอด</p>
     <div class="seg" id="seg"><button data-m="monthly">ที่พักรายเดือน</button><button data-m="daily">ที่พักรายวัน</button><button data-m="both" class="on">ที่พักรายวัน + รายเดือน</button></div>
     <div class="grid g3" id="plans"></div>
-    <div class="card promo" id="promo"></div>
+    <div id="promo"></div>
   </section>
 
   <section id="how">
@@ -248,17 +251,21 @@ footer a:hover{color:var(--brand)}
   var C = {monthly:5990, daily:6990, both:7990};
   var NAME = {monthly:'รายเดือน', daily:'รายวัน', both:'รายวัน + รายเดือน'};
   var KW = {monthly:'รายเดือน', daily:'รายวัน', both:'รายวัน+รายเดือน'}; // ข้อความส่ง LINE = คีย์เวิร์ดตอบกลับอัตโนมัติ (ไม่เกิน 30 ตัวอักษร)
+  var OKW = {monthly:'รายเดือน', daily:'รายวัน', both:'ทั้งสองแบบ'}; // ปุ่มสั่งซื้อแต่ละราคา: "สั่งซื้อ A <รูปแบบ> <ระยะเวลา>" = คีย์เวิร์ด LINE
+  // โปรโมชัน (ร้านตั้งในหน้าผู้ขายระบบ → ลูกค้า → โปรโมชัน · ค่าตั้งต้น = โปรรุ่นแรก)
+  var PROMOS = [{id:'founder', name:'ผู้ใช้รุ่นแรก ซื้อ 1 แถม 2', tag:'รุ่นแรก', months:3, pay:{monthly:249, daily:299, both:359}, limit:10, until:'2027-01-31', renew:true, active:true}];
   var LINE = 'https://line.me/R/oaMessage/@287yhkhu/?';
   var mode = 'both';
   var fmt = function(v){ return Number(v).toLocaleString('th-TH'); };
   var ask = function(t){ return LINE + encodeURIComponent(t); };
+  var esc = function(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, function(c){ return '&#' + c.charCodeAt(0) + ';'; }); };
   function render(){
     var p = P[mode], f = FP[mode], b = B[mode];
-    var row = function(k, l){ return '<tr><td>' + l + '</td><td>฿' + fmt(p[k]) + '</td></tr>'; };
+    var row = function(k, l){ return '<tr><td>' + l + '</td><td>฿' + fmt(p[k]) + '</td><td class="o"><a class="buy" target="_blank" rel="noopener" href="' + ask('สั่งซื้อ A ' + OKW[mode] + ' ' + l) + '">สั่งซื้อ</a></td></tr>'; };
     document.getElementById('plans').innerHTML =
       '<div class="card plan hot"><span class="ribbon">ยอดนิยม</span><div class="k">แพ็กเกจ A</div><h3>สมาชิกออนไลน์</h3><p class="d">เปิดใช้ได้ทันที ร้านดูแลระบบ อัปเดตฟรีตลอด</p>' +
         '<div class="price">฿' + fmt(p['1']) + ' <small>/ เดือน</small></div>' +
-        '<table class="terms">' + row('3', '3 เดือน') + row('6', '6 เดือน') + row('12', '12 เดือน') + '</table>' +
+        '<table class="terms">' + row('1', '1 เดือน') + row('3', '3 เดือน') + row('6', '6 เดือน') + row('12', '1 ปี') + '</table>' +
         '<ul><li>สูงสุด 30 ห้อง</li><li>ผู้ดูแลหอพัก 2 คน + แจ้งเตือนบนมือถือ</li><li>อีเมลเตือนก่อนหมดอายุ</li><li>รูปมิเตอร์เก็บ 12 เดือน</li></ul>' +
         '<a class="btn btn-primary" target="_blank" rel="noopener" href="' + ask('สนใจ A ' + KW[mode]) + '">สั่งซื้อทาง LINE</a></div>' +
       '<div class="card plan"><div class="k">แพ็กเกจ B</div><h3>ซื้อขาด Google Sheet</h3><p class="d">ระบบอยู่ใน Gmail ของคุณเอง จ่ายครั้งเดียว</p>' +
@@ -269,13 +276,23 @@ footer a:hover{color:var(--brand)}
         '<div class="price">฿' + fmt(C[mode]) + '</div><div style="color:var(--muted);font-size:14px;margin-top:4px">จ่ายครั้งเดียว</div>' +
         '<ul><li>สูงสุด 100 ห้อง</li><li>ลิงก์และฐานข้อมูลเป็นของคุณ</li><li>รูปเก็บ 2 ปี</li><li>แก้บั๊กฟรี 3 เดือน + คู่มือติดตั้ง</li></ul>' +
         '<a class="btn" target="_blank" rel="noopener" href="' + ask('สนใจ C ' + KW[mode]) + '">สอบถาม / สั่งซื้อ</a></div>';
-    var end = new Date('2027-01-31T23:59:59+07:00') > new Date();
+    var today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+    var list = PROMOS.filter(function(x){ return x && x.active !== false && (!x.until || x.until >= today) && x.pay && +x.pay[mode] > 0; });
     var promo = document.getElementById('promo');
-    promo.style.display = end ? '' : 'none';
-    promo.innerHTML = '<div><span class="chip">ผู้ใช้รุ่นแรก · 10 ท่านเท่านั้น</span><h3>ซื้อ 1 เดือน แถม 2 เดือน</h3>' +
-      '<p>แพ็กเกจ A จ่าย ฿' + fmt(p['1']) + ' ใช้ได้ 3 เดือน · ร้านตั้งค่าห้องและผู้เช่าให้ฟรี · ต่ออายุลด 20% ทุกครั้ง (ต่อก่อนหมดอายุ) · หมดเขต 31 ม.ค. 2570 หรือครบ 10 ท่าน · 1 สิทธิ์ต่อที่พัก</p>' +
-      '<a class="btn" style="margin-top:16px" target="_blank" rel="noopener" href="' + ask('สนใจโปรรุ่นแรก ' + KW[mode]) + '">รับสิทธิ์ทาง LINE</a></div>' +
-      '<div class="box">ราคาต่ออายุรุ่นแรก (' + NAME[mode] + ')<br><b>฿' + fmt(f['1']) + '</b> / เดือน<br><span style="opacity:.85;font-size:14px">3 เดือน ฿' + fmt(f['3']) + ' · 6 เดือน ฿' + fmt(f['6']) + ' · 12 เดือน ฿' + fmt(f['12']) + '</span></div>';
+    promo.style.display = list.length ? '' : 'none';
+    promo.innerHTML = list.map(function(x){
+      var mo = +x.months || 1, pay = +x.pay[mode], full = p['1'] * mo, founder = x.tag === 'รุ่นแรก';
+      var dt = x.until ? new Date(x.until + 'T00:00:00') : null;
+      var until = dt ? dt.getDate() + ' ' + ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][dt.getMonth()] + ' ' + (dt.getFullYear() + 543) : '';
+      var cond = [founder ? 'ร้านตั้งค่าห้องและผู้เช่าให้ฟรี' : '', x.renew ? 'ต่ออายุลด 20% ทุกครั้ง (ต่อก่อนหมดอายุ)' : '',
+        (until ? 'หมดเขต ' + until : '') + (until && +x.limit ? ' หรือครบ ' + x.limit + ' ท่าน' : !until && +x.limit ? 'จำกัด ' + x.limit + ' ท่าน' : ''), '1 สิทธิ์ต่อที่พัก'].filter(Boolean).join(' · ');
+      var msg = founder ? 'สนใจโปรรุ่นแรก ' + KW[mode] : ('สนใจโปร' + x.name).slice(0, 21) + ' ' + KW[mode];
+      return '<div class="card promo"><div><span class="chip">โปรโมชัน' + (+x.limit ? ' · ' + x.limit + ' ท่านเท่านั้น' : '') + '</span><h3>' + esc(x.name) + '</h3>' +
+        '<p>แพ็กเกจ A (' + NAME[mode] + ') จ่าย ฿' + fmt(pay) + ' ใช้ได้ ' + mo + ' เดือน · ' + cond + '</p>' +
+        '<a class="btn" style="margin-top:16px" target="_blank" rel="noopener" href="' + ask(msg) + '">รับสิทธิ์ทาง LINE</a></div>' +
+        (x.renew ? '<div class="box">ราคาต่ออายุรุ่นแรก (' + NAME[mode] + ')<br><b>฿' + fmt(f['1']) + '</b> / เดือน<br><span style="opacity:.85;font-size:14px">3 เดือน ฿' + fmt(f['3']) + ' · 6 เดือน ฿' + fmt(f['6']) + ' · 12 เดือน ฿' + fmt(f['12']) + '</span></div>'
+          : '<div class="box">ราคาปกติ ' + mo + ' เดือน<br><b><s style="opacity:.7;font-size:20px">฿' + fmt(full) + '</s> ฿' + fmt(pay) + '</b><br><span style="opacity:.85;font-size:14px">' + (full > pay ? 'ประหยัด ฿' + fmt(full - pay) : '') + '</span></div>') + '</div>';
+    }).join('');
     [].forEach.call(document.querySelectorAll('#seg button'), function(x){ x.classList.toggle('on', x.getAttribute('data-m') === mode); });
   }
   document.getElementById('seg').addEventListener('click', function(e){ var m = e.target.getAttribute && e.target.getAttribute('data-m'); if(m){ mode = m; render(); } });
@@ -285,11 +302,13 @@ footer a:hover{color:var(--brand)}
   // ราคาล่าสุดที่ร้านตั้งในหน้าผู้ขายระบบ (ถ้าดึงไม่ได้ใช้ราคาข้างบน)
   try {
     var U = 'https://urdobccerxawjcfockjb.supabase.co', K = 'sb_publishable_aj8K95Yn3y-vzOitR6SwFw_rKmeZpMW';
-    fetch(U + '/rest/v1/app_config?select=value&key=eq.prices', {headers:{apikey:K, Authorization:'Bearer ' + K}})
+    fetch(U + '/rest/v1/app_config?select=key,value&key=in.(prices,promos)', {headers:{apikey:K, Authorization:'Bearer ' + K}})
       .then(function(r){ return r.ok ? r.json() : []; })
       .then(function(rows){
-        if(!rows || !rows[0] || !rows[0].value) return;
-        var c = JSON.parse(rows[0].value);
+        var get = function(k){ var x = (rows || []).filter(function(r){ return r.key === k; })[0]; return x && x.value; };
+        try { var pr = get('promos') && JSON.parse(get('promos')); if(Array.isArray(pr)) PROMOS = pr; } catch(e){}
+        if(!get('prices')){ render(); return; }
+        var c = JSON.parse(get('prices'));
         ['monthly','daily','both'].forEach(function(m){ ['1','3','6','12'].forEach(function(k){
           if(c.p && c.p[m] && +c.p[m][k] > 0) P[m][k] = +c.p[m][k];
           if(c.f && c.f[m] && +c.f[m][k] > 0) FP[m][k] = +c.f[m][k];

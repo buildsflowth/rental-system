@@ -1233,7 +1233,7 @@ let Supa = (() => {
         client().from('app_config').select('key,value')
       ]);
       const cfgRows = chk(cfg) || [], cv = k => (cfgRows.find(c => c.key === k) || {}).value || '';
-      const account = chk(prof), contact = cv('contact'), vendorCfg = {prices:cv('prices'), payInfo:cv('pay_info')};
+      const account = chk(prof), contact = cv('contact'), vendorCfg = {prices:cv('prices'), payInfo:cv('pay_info'), promos:cv('promos')};
       const today = todayStr();
       const reason = !account ? 'missing' : !account.active ? 'suspended'
         : (!account.is_admin && account.expires_at && account.expires_at < today) ? 'expired' : '';
@@ -4248,11 +4248,18 @@ const FOUNDER_PRICE = {
   monthly:{'1':199, '3':549, '6':999,  '12':1899},
   daily:  {'1':239, '3':669, '6':1199, '12':2299},
   both:   {'1':289, '3':799, '6':1399, '12':2599}};
-const isFounder = u => /รุ่นแรก/.test((u && u.note) || '');
-// โปรรุ่นแรก ซื้อ 1 แถม 2 = จ่ายราคา 1 เดือน ได้ 3 เดือน
+// โปรโมชันแพ็กเกจ A (ผู้ขายเพิ่ม/แก้/ลบ/จำกัดจำนวนได้ในแท็บ ลูกค้า · เก็บใน app_config 'promos')
+// ลูกค้าที่ใช้โปร = หมายเหตุลูกค้ามีคำของโปร (tag) · renew = ต่ออายุใช้ราคารุ่นแรก (ลด 20%)
+const PROMO_DEFAULT = JSON.stringify([{id:'founder', name:'ผู้ใช้รุ่นแรก ซื้อ 1 แถม 2', tag:'รุ่นแรก', months:3, pay:{monthly:249, daily:299, both:359}, limit:10, until:'2027-01-31', renew:true, active:true}]);
+let PROMOS = JSON.parse(PROMO_DEFAULT);
+const hasTag = (u, t) => !!t && String((u && u.note) || '').includes(t);
+const isFounder = u => /รุ่นแรก/.test((u && u.note) || '') || PROMOS.some(p => p.renew && hasTag(u, p.tag));
+const promoOf = p => p === 'promo' ? PROMOS[0] || null : String(p || '').startsWith('promo:') ? PROMOS.find(x => x.id === String(p).slice(6)) || null : null;
+const monthsTH = m => +m % 12 === 0 ? (+m / 12) + ' ปี' : (+m) + ' เดือน';
+// โปร = ราคาตามที่ตั้งในโปร (เช่น ซื้อ 1 แถม 2 = จ่ายราคา 1 เดือน ได้ 3 เดือน)
 function planPrice(p, mode, founder){
   const m = PLAN_PRICE[mode] ? mode : 'both';
-  if(p === 'promo') return PLAN_PRICE[m]['1'];
+  if(String(p).startsWith('promo')){ const pr = promoOf(p); return pr && pr.pay && n(pr.pay[m]) > 0 ? n(pr.pay[m]) : PLAN_PRICE[m]['1']; }
   if(p === 'trial') return 0;
   const v = (founder ? FOUNDER_PRICE : PLAN_PRICE)[m][p];
   return v == null ? '' : v;
@@ -4469,6 +4476,7 @@ function applyVendorCfg(c){
     }));
   } catch(e){}
   try { Object.assign(PAY_INFO, {bankName:'', accountName:'', accountNo:'', promptPay:'', note:''}, c.payInfo ? JSON.parse(c.payInfo) : {}); } catch(e){}
+  try { if(c.promos){ const a = JSON.parse(c.promos); if(Array.isArray(a)) PROMOS = a; } } catch(e){}
 }
 // แถบประกาศจากผู้ขาย (ลูกค้ากดปิดได้ จำไว้ในเครื่อง)
 const ANN_LV = {info:['ข่าวสาร', 'ann-info'], warn:['สำคัญ', ''], ok:['อัปเดตใหม่', 'ann-ok']};
@@ -4562,7 +4570,7 @@ function genPassword(){
   const a = new Uint32Array(10); crypto.getRandomValues(a);
   return Array.from(a, v => cs[v % cs.length]).join('');
 }
-const AD = {users:[], me:'', config:{}, q:'', tab:'all', loaded:false, vtab:'overview', itab:'open', ttab:'open', invoices:[], anns:[], sales:[]};
+const AD = {users:[], me:'', config:{}, q:'', tab:'all', loaded:false, vtab:'overview', itab:'open', ttab:'open', promo:'', invoices:[], anns:[], sales:[]};
 function accState(u){
   if(u.is_admin) return {k:'admin', label:'ผู้ดูแลระบบ', cls:'b-brown'};
   if(!u.active) return {k:'suspended', label:'ระงับ', cls:'b-muted'};
@@ -4574,8 +4582,72 @@ function accState(u){
 }
 /* ---------- ผู้ขายระบบ (อิงเมนูผู้ขายระบบของระบบสต็อก): ภาพรวม · ลูกค้า · ใบแจ้งหนี้ · ราคาแพ็กเกจ · ประกาศ · แจ้งปัญหา ---------- */
 const VD_TABS = [['overview', 'ภาพรวม', 'chart'], ['customers', 'ลูกค้า', 'users'], ['invoices', 'ใบแจ้งหนี้', 'receipt'], ['prices', 'ราคาแพ็กเกจ', 'coins'], ['ann', 'ประกาศ', 'alert'], ['tickets', 'แจ้งปัญหา', 'chat'], ['clear', 'ล้างข้อมูล', 'trash']];
-const FOUNDER_CAP = 10, FOUNDER_END = '2027-01-31';
 const vdCustomers = () => AD.users.filter(u => !u.is_admin);
+// โปรโมชัน: นับลูกค้าที่ใช้โปร + สถานะ (เปิด / ครบจำนวน / หมดเขต / ปิด)
+const promoUsed = p => vdCustomers().filter(u => hasTag(u, p.tag)).length;
+function promoState(p){
+  if(p.active === false) return {k:'off', label:'ปิดอยู่', cls:'b-muted'};
+  if(p.until && p.until < todayStr()) return {k:'expired', label:'หมดเขตแล้ว', cls:'b-bad'};
+  if(n(p.limit) > 0 && promoUsed(p) >= n(p.limit)) return {k:'full', label:'ครบจำนวนแล้ว', cls:'b-warn'};
+  return {k:'ok', label:n(p.limit) > 0 ? 'เหลือ ' + (n(p.limit) - promoUsed(p)) + ' สิทธิ์' : 'เปิดอยู่', cls:'b-ok'};
+}
+const promoPayTxt = p => ['monthly', 'daily', 'both'].map(m => fmt(n((p.pay || {})[m]))).join(' / ');
+function vdPromoCard(){
+  return `<div class="card" style="margin-bottom:16px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><h3 style="margin:0">${ic('coins')}โปรโมชัน</h3><div class="grow"></div><button class="btn btn-sm btn-primary" onclick="openPromoForm()">${ic('plus')}เพิ่มโปร</button></div>
+    ${PROMOS.length ? `<div class="list">${PROMOS.map(p => { const u = promoUsed(p), s = promoState(p), lim = n(p.limit);
+      return `<div class="row"><div class="avatar">${ic('coins')}</div>
+        <div class="main"><div class="t">${esc(p.name)} <span class="badge ${s.cls}">${s.label}</span></div>
+          <div class="s">จ่าย ${promoPayTxt(p)} บาท (รายเดือน / รายวัน / ทั้งสองแบบ) ได้ ${monthsTH(p.months)}${p.renew ? ' · ต่ออายุลด 20%' : ''}</div>
+          <div class="s">ลูกค้า <b>${u}</b>${lim ? ' / ' + lim : ''} ราย${p.until ? ' · หมดเขต ' + dateTH(p.until) : ' · ไม่มีวันหมดเขต'} · คำในหมายเหตุ "${esc(p.tag)}"</div>
+          ${lim ? `<div class="v-meter" style="margin:6px 0 0"><i style="width:${Math.min(100, u / lim * 100)}%"></i></div>` : ''}</div>
+        <div class="acts"><button class="btn btn-sm ${AD.promo === p.id ? 'btn-primary' : ''}" onclick="AD.promo=AD.promo==='${p.id}'?'':'${p.id}';AD.tab='all';render()">${ic('users')}ดูลูกค้า ${u}</button>
+          <button class="btn-icon" title="แก้ไขโปร" onclick="openPromoForm('${p.id}')">${ic('edit')}</button>
+          <button class="btn-icon" title="ลบโปร" onclick="deletePromo('${p.id}')">${ic('trash')}</button></div></div>`; }).join('')}</div>`
+      : emptyBox('coins', 'ยังไม่มีโปรโมชัน', `<button class="btn btn-primary" onclick="openPromoForm()">${ic('plus')}เพิ่มโปร</button>`)}
+    <p class="hint" style="margin-bottom:0">เลือกโปรตอน "เพิ่มลูกค้า" ระบบใส่คำของโปรในหมายเหตุให้อัตโนมัติ (ใช้นับจำนวน) · ⚠️ แก้โปรที่นี่ไม่เปลี่ยนข้อความใน LINE OA / โพสต์ ต้องแก้แยก</p></div>`;
+}
+function openPromoForm(id){
+  const p = PROMOS.find(x => x.id === id) || {name:'', tag:'', months:3, pay:{monthly:PLAN_PRICE.monthly['1'], daily:PLAN_PRICE.daily['1'], both:PLAN_PRICE.both['1']}, limit:10, until:'', renew:false, active:true};
+  openModal({title: id ? 'แก้ไขโปรโมชัน' : 'เพิ่มโปรโมชัน', size:'sm',
+    body:`<form id="promoForm" class="form-grid" onsubmit="return false">
+      ${field('ชื่อโปร <span class="req">*</span>', txtIn('name', p.name, 'placeholder="เช่น ผู้ใช้รุ่นแรก ซื้อ 1 แถม 2" maxlength="60"'), 'full')}
+      ${field('คำในหมายเหตุลูกค้า <span class="req">*</span>', txtIn('tag', p.tag, 'placeholder="เช่น รุ่นแรก" maxlength="30"') + '<div class="hint">ใช้นับว่าลูกค้าคนไหนใช้โปรนี้ ไม่ควรซ้ำกับโปรอื่น</div>', 'full')}
+      ${field('ได้ใช้งาน (เดือน)', `<input name="months" type="number" min="1" max="24" value="${n(p.months) || 1}">`)}
+      ${field('จำกัดจำนวน (ราย)', `<input name="limit" type="number" min="0" value="${n(p.limit)}"><div class="hint">0 = ไม่จำกัด</div>`)}
+      <div class="field full"><b>ราคาที่ลูกค้าจ่าย (บาท)</b></div>
+      ${field('รายเดือน', `<input name="pay_monthly" type="number" min="0" value="${n((p.pay || {}).monthly)}">`)}
+      ${field('รายวัน', `<input name="pay_daily" type="number" min="0" value="${n((p.pay || {}).daily)}">`)}
+      ${field('รายวัน + รายเดือน', `<input name="pay_both" type="number" min="0" value="${n((p.pay || {}).both)}">`)}
+      ${field('หมดเขต', `<input name="until" type="date" value="${esc(p.until || '')}"><div class="hint">เว้นว่าง = ไม่มีวันหมดเขต</div>`)}
+      <label class="field full" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="renew" ${p.renew ? 'checked' : ''} style="width:auto"> ต่ออายุใช้ราคารุ่นแรก (ลด 20% ตามแท็บราคาแพ็กเกจ)</label>
+      <label class="field full" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="active" ${p.active !== false ? 'checked' : ''} style="width:auto"> เปิดใช้โปรนี้ (ปิด = ไม่แสดงตอนเพิ่มลูกค้า)</label>
+    </form>`,
+    foot:`<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn btn-primary" id="promoSave" onclick="savePromo('${id || ''}')">${ic('check')}บันทึก</button>`});
+}
+async function writePromos(list){
+  await call2(() => Supa.setConfig('promos', JSON.stringify(list)));
+  PROMOS = list;
+}
+async function savePromo(id){
+  const f = $('#promoForm'), o = formObj(f);
+  const p = {id: id || 'p' + Date.now().toString(36), name:String(o.name || '').trim(), tag:String(o.tag || '').trim(), months:n(o.months), limit:Math.max(0, Math.round(n(o.limit))),
+    pay:{monthly:n(o.pay_monthly), daily:n(o.pay_daily), both:n(o.pay_both)}, until:o.until || '', renew:f.renew.checked, active:f.active.checked};
+  if(!p.name || !p.tag) return toast('ใส่ชื่อโปรและคำในหมายเหตุ', 'bad');
+  if(!(p.months >= 1 && p.months <= 24)) return toast('ระยะเวลา 1–24 เดือน', 'bad');
+  if(PROMOS.some(x => x.id !== p.id && x.tag === p.tag)) return toast('คำในหมายเหตุซ้ำกับโปรอื่น', 'bad');
+  const old = PROMOS.find(x => x.id === id);
+  if(old && old.tag !== p.tag && promoUsed(old) && !await confirmBox(`เปลี่ยนคำในหมายเหตุจาก "${esc(old.tag)}" เป็น "${esc(p.tag)}" ลูกค้าเดิม ${promoUsed(old)} รายจะไม่ถูกนับในโปรนี้ (หมายเหตุเดิมไม่เปลี่ยน) ทำต่อ?`, {yes:'บันทึก'})) return;
+  $('#promoSave').disabled = true;
+  try { await writePromos(id ? PROMOS.map(x => x.id === id ? p : x) : [...PROMOS, p]); closeModal(); toast('บันทึกโปรแล้ว'); render(); }
+  catch(e){ toast(e.message || String(e), 'bad'); $('#promoSave').disabled = false; }
+}
+async function deletePromo(id){
+  const p = PROMOS.find(x => x.id === id); if(!p) return;
+  const u = promoUsed(p);
+  if(!await confirmBox(`ลบโปร "${esc(p.name)}"?${u ? ` ลูกค้า ${u} รายที่ใช้โปรนี้ยังอยู่ครบ (หมายเหตุ "${esc(p.tag)}" ไม่ถูกลบ)` : ''}${p.renew ? ' · ลูกค้าที่หมายเหตุมีคำว่า "รุ่นแรก" ยังได้ราคาต่ออายุรุ่นแรก' : ''}`, {yes:'ลบโปร', danger:true})) return;
+  try { await writePromos(PROMOS.filter(x => x.id !== id)); if(AD.promo === id) AD.promo = ''; toast('ลบโปรแล้ว'); render(); }
+  catch(e){ toast(e.message || String(e), 'bad'); }
+}
 const vdSlipWait = () => (AD.invoices || []).filter(x => invState(x) === 'slip');
 const vdUnpaid = () => (AD.invoices || []).filter(x => x.status === 'open');
 const vdSoon = (days = 14) => vdCustomers().filter(u => u.active && u.expires_at && daysUntil(u.expires_at) >= 0 && daysUntil(u.expires_at) <= days).sort((a, b) => a.expires_at.localeCompare(b.expires_at));
@@ -4619,7 +4691,6 @@ function vdOverview(){
   const months = Array.from({length:6}, (_, i) => addMonth(m0, i - 5)), vals = months.map(mSum), mx = Math.max(1, ...vals);
   const y12 = sum(sales.filter(s => String(s.paid_at).slice(0, 7) > addMonth(m0, -12)), s => n(s.amount));
   const unpaid = vdUnpaid(), slip = vdSlipWait(), soon = vdSoon(14), tk = (SUP.adminTickets || []).filter(t => t.status === 'open');
-  const founders = cs.filter(isFounder).length, fLeft = daysUntil(FOUNDER_END);
   const diff = mSum(m0) - mSum(addMonth(m0, -1));
   const todo = soon.length + slip.length + tk.length;
   const mode = k => cs.filter(u => (u.biz_mode || 'both') === k).length;
@@ -4652,9 +4723,10 @@ function vdOverview(){
         <div class="v-bars">${months.map((m, i) => `<div class="b ${m === m0 ? 'now' : ''}"><b>${vals[i] ? shortNum(vals[i]) : '&nbsp;'}</b><div class="tr"><i style="height:${Math.round(vals[i] / mx * 100)}%"></i></div>${monthShortTH(m)}</div>`).join('')}</div>
         <p class="sm muted" style="margin:10px 0 0">12 เดือนล่าสุด ${baht(y12)} · เฉลี่ย ${baht(Math.round(y12 / 12))} / เดือน</p></div>
       <div class="card"><h3>${ic('users')}ลูกค้าและโปรโมชัน</h3>
-        <div class="sm"><b>โปรผู้ใช้รุ่นแรก ซื้อ 1 แถม 2</b> · ใช้สิทธิ์แล้ว ${founders} / ${FOUNDER_CAP} ท่าน${fLeft >= 0 ? ` · หมดเขต ${dateTH(FOUNDER_END)} (อีก ${fLeft} วัน)` : ' · <span style="color:var(--bad)">หมดเขตแล้ว</span>'}</div>
-        <div class="v-meter"><i style="width:${Math.min(100, founders / FOUNDER_CAP * 100)}%"></i></div>
-        <p class="hint" style="margin-top:0">${founders >= FOUNDER_CAP ? 'ครบ 10 ท่านแล้ว ปิดโปรใน LINE OA ได้เลย' : 'ลูกค้ารุ่นแรก = หมายเหตุลูกค้ามีคำว่า "รุ่นแรก"'}</p>
+        ${PROMOS.map(p => { const u = promoUsed(p), s = promoState(p);
+          return `<div class="sm"><b>โปร${esc(p.name)}</b> · ใช้สิทธิ์แล้ว ${u}${n(p.limit) > 0 ? ' / ' + n(p.limit) : ''} ท่าน · <span class="badge ${s.cls}">${s.label}</span>${p.until && s.k !== 'expired' ? ` · หมดเขต ${dateTH(p.until)}` : ''}</div>
+            ${n(p.limit) > 0 ? `<div class="v-meter"><i style="width:${Math.min(100, u / n(p.limit) * 100)}%"></i></div>` : '<div style="height:10px"></div>'}`; }).join('') || '<p class="sm muted">ยังไม่มีโปรโมชัน</p>'}
+        <p class="hint" style="margin-top:0">${PROMOS.some(p => promoState(p).k === 'full') ? 'มีโปรที่ครบจำนวนแล้ว อย่าลืมปิดโปรใน LINE OA / หน้าขาย · ' : ''}จัดการโปรที่แท็บ <a href="#" onclick="AD.vtab='customers';render();return false">ลูกค้า</a></p>
         <div class="list">${[['monthly', 'door'], ['daily', 'bed'], ['both', 'home']].map(([k, i]) => `<div class="row"><div class="avatar">${ic(i)}</div><div class="main"><div class="t">${BIZ_LABEL[k]}</div></div><b>${mode(k)} ราย</b></div>`).join('')}
           <div class="row"><div class="avatar">${ic('door')}</div><div class="main"><div class="t">ห้องในระบบทั้งหมด</div><div class="s">ผู้ดูแลหอ ${sum(cs, u => n(u.staff))} คน</div></div><b>${fmt(sum(cs, u => n(u.rooms)))} ห้อง</b></div></div></div>
     </div>
@@ -4709,7 +4781,8 @@ function vdCustomerTab(){
       <div class="grow"></div>
       <button class="btn" onclick="openSales()">${ic('receipt')}รายการรับเงิน</button>
       <button class="btn btn-primary" onclick="openCustomerForm()">${ic('plus')}เพิ่มลูกค้า</button></div>
-    <div class="chips" style="margin-bottom:16px">${tabs.map(([k,l,c]) => `<button class="chip ${AD.tab===k?'active':''}" onclick="AD.tab='${k}';render()">${l}<span class="c">${c}</span></button>`).join('')}</div>
+    ${vdPromoCard()}
+    <div class="chips" style="margin-bottom:16px">${tabs.map(([k,l,c]) => `<button class="chip ${AD.tab===k?'active':''}" onclick="AD.tab='${k}';render()">${l}<span class="c">${c}</span></button>`).join('')}${AD.promo && PROMOS.find(p => p.id === AD.promo) ? `<button class="chip active" onclick="AD.promo='';render()">โปร ${esc(PROMOS.find(p => p.id === AD.promo).name)} ✕</button>` : ''}</div>
     <div class="card" style="padding:8px 18px" id="adminList"></div>`;
 }
 
@@ -4843,7 +4916,7 @@ function vdPriceTab(){
         ${M.map(([m, l]) => `<tr><td><b>${l}</b><div class="sm muted">ราคาปกติ</div></td>${P.map(([k]) => `<td><input name="p_${m}_${k}" type="number" min="1" value="${PLAN_PRICE[m][k]}"></td>`).join('')}</tr>
           <tr><td><span class="sm">${l}</span><div class="sm muted">ราคารุ่นแรก</div></td>${P.map(([k]) => `<td><input name="f_${m}_${k}" type="number" min="1" value="${FOUNDER_PRICE[m][k]}"></td>`).join('')}</tr>`).join('')}
       </tbody></table></form>
-      <p class="hint">โปรรุ่นแรก ซื้อ 1 แถม 2 = จ่ายราคา 1 เดือน ได้ 3 เดือน (ใช้ราคา 1 เดือนด้านบน) · ⚠️ แก้ราคาที่นี่ไม่เปลี่ยนข้อความใน LINE OA / โพสต์ / คู่มือ ต้องแก้แยก</p>
+      <p class="hint">ราคาโปร (เช่น ซื้อ 1 แถม 2) ตั้งที่แท็บ ลูกค้า → โปรโมชัน · ⚠️ แก้ราคาที่นี่ไม่เปลี่ยนข้อความใน LINE OA / โพสต์ / คู่มือ ต้องแก้แยก</p>
       <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" onclick="resetPrices()">คืนค่าราคาตั้งต้น</button><button class="btn btn-primary" id="prSave" onclick="savePrices()">${ic('check')}บันทึกราคา</button></div></div>
     <div class="grid g2" style="align-items:start">
       <div class="card"><h3>${ic('wallet')}ช่องทางรับเงิน (แสดงบนใบแจ้งหนี้)</h3>
@@ -4967,13 +5040,14 @@ function renderAdminList(){
   const el = $('#adminList'); if(!el || !AD.loaded) return;
   const q = AD.q.trim().toLowerCase();
   const list = AD.users.filter(u => AD.tab === 'all' ? true : u.is_admin ? false : accState(u).k === AD.tab)
+    .filter(u => !AD.promo || hasTag(u, (PROMOS.find(p => p.id === AD.promo) || {}).tag))
     .filter(u => !q || [u.email, u.display_name, u.phone, u.note].join(' ').toLowerCase().includes(q))
     .sort((a, b) => (b.is_admin - a.is_admin) || String(a.expires_at || '9999').localeCompare(String(b.expires_at || '9999')));
   el.innerHTML = !list.length ? emptyBox('users', AD.users.length > 1 ? 'ไม่พบบัญชีที่ตรงกับเงื่อนไข' : 'ยังไม่มีบัญชีลูกค้า', `<button class="btn btn-primary" onclick="openCustomerForm()">${ic('plus')}เพิ่มลูกค้า</button>`) :
   `<div class="list">${list.map(u => { const s = accState(u), me = u.user_id === AD.me;
     return `<div class="row">
       <div class="avatar">${esc(initials(u.display_name || u.email))}</div>
-      <div class="main"><div class="t">${esc(u.display_name || u.email)} <span class="badge ${s.cls}">${s.label}</span>${me ? ' <span class="badge b-info">คุณ</span>' : ''}</div>
+      <div class="main"><div class="t">${esc(u.display_name || u.email)} <span class="badge ${s.cls}">${s.label}</span>${me ? ' <span class="badge b-info">คุณ</span>' : ''}${u.is_admin ? '' : PROMOS.filter(p => hasTag(u, p.tag)).map(p => ' <span class="badge b-brown">' + esc(p.tag) + '</span>').join('')}</div>
         <div class="s">${esc(u.email)}${u.phone ? ' · <a href="tel:' + esc(u.phone.replace(/[^0-9+]/g, '')) + '">' + esc(u.phone) + '</a>' : ''}</div>
         <div class="s">${u.is_admin ? 'บัญชีผู้ดูแล' : u.expires_at ? 'ใช้ได้ถึง ' + dateTH(u.expires_at) : 'ไม่มีวันหมดอายุ'}${u.plan && !u.is_admin ? ' · ' + esc(u.plan) : ''}${u.is_admin ? '' : ' · ' + BIZ_LABEL[u.biz_mode || 'both']} · ${u.rooms} ห้อง · เข้าใช้ล่าสุด ${u.last_sign_in_at ? dateTH(u.last_sign_in_at.slice(0, 10)) : 'ยังไม่เคย'}${u.note ? ' · ' + esc(u.note) : ''}</div></div>
       <div class="acts">${u.is_admin ? `<button class="btn btn-sm" onclick="openResetPw('${u.user_id}')">${ic('lock')}เปลี่ยนรหัส</button>` : `
@@ -4984,14 +5058,19 @@ function renderAdminList(){
         <button class="btn btn-sm" onclick="toggleActive('${u.user_id}')">${u.active ? 'ระงับ' : 'เปิดใช้'}</button>
         <button class="btn-icon" title="ลบบัญชี" onclick="deleteCustomer('${u.user_id}')">${ic('trash')}</button>`}</div></div>`; }).join('')}</div>`;
 }
-const PLANS = [['1','1 เดือน'],['3','3 เดือน'],['6','6 เดือน'],['12','1 ปี'],['promo','โปรรุ่นแรก ซื้อ 1 แถม 2 (3 เดือน)'],['trial','ทดลอง 7 วัน'],['none','ไม่มีวันหมดอายุ']];
-const planDate = (p, base) => p === 'none' ? '' : p === 'trial' ? addDays(base, 7) : addMonths(base, p === 'promo' ? 3 : +p);
+// แพ็กเกจในฟอร์มเพิ่มลูกค้า: 1/3/6/12 เดือน + โปรที่เปิดอยู่ (แท็บ ลูกค้า → โปรโมชัน) + ทดลอง/ไม่มีวันหมดอายุ
+const planList = () => [['1','1 เดือน'],['3','3 เดือน'],['6','6 เดือน'],['12','1 ปี'],
+  ...PROMOS.filter(p => p.active !== false).map(p => ['promo:' + p.id, 'โปร' + p.name + ' (' + monthsTH(p.months) + ')', promoState(p)]),
+  ['trial','ทดลอง 7 วัน'],['none','ไม่มีวันหมดอายุ']];
+const planDate = (p, base) => p === 'none' ? '' : p === 'trial' ? addDays(base, 7) : addMonths(base, String(p).startsWith('promo') ? n((promoOf(p) || {months:3}).months) : +p);
 // เปลี่ยนแพ็กเกจ/รูปแบบการเช่าในฟอร์มเพิ่มลูกค้า: อัปเดตวันหมดอายุ + ราคาตั้งต้น (โปรรุ่นแรกใส่หมายเหตุ "รุ่นแรก" ไว้เช็กสิทธิ์ตอนต่ออายุ)
 function cfPlan(){
   const f = $('#custForm'); if(!f || !f.plan) return;
   $('#cfExp').value = planDate(f.plan.value, todayStr());
   $('#pyAmt').value = planPrice(f.plan.value, f.bizMode.value);
-  if(f.plan.value === 'promo' && !/รุ่นแรก/.test(f.note.value)) f.note.value = ('รุ่นแรก ' + f.note.value).trim();
+  const pr = promoOf(f.plan.value);
+  if(pr){ if(pr.tag && !f.note.value.includes(pr.tag)) f.note.value = (pr.tag + ' ' + f.note.value).trim();
+    const st = promoState(pr); if(st.k !== 'ok') toast('โปร "' + pr.name + '" ' + st.label, 'bad'); }
 }
 function openCustomerForm(id){
   const u = id ? AD.users.find(x => x.user_id === id) : null;
@@ -5003,7 +5082,7 @@ function openCustomerForm(id){
       ${field('ชื่อลูกค้า / ชื่อหอพัก', `<input name="displayName" value="${esc(u ? u.display_name : '')}">`)}
       ${field('เบอร์โทร', `<input name="phone" type="tel" value="${esc(u ? u.phone : '')}">`)}
       ${field('รูปแบบการเช่า', `<select name="bizMode"${u ? '' : ' onchange="cfPlan()"'}>${opts(Object.entries(BIZ_LABEL), (u && u.biz_mode) || 'both')}</select><div class="hint">ลูกค้าเห็นเฉพาะเมนูของแบบที่เลือก (เปลี่ยนภายหลังได้ ข้อมูลไม่หาย)</div>`, 'full')}
-      ${u ? '' : field('แพ็กเกจ', `<select name="plan" onchange="cfPlan()">${PLANS.map(([k,l]) => `<option value="${k}" ${k==='1'?'selected':''}>${l}</option>`).join('')}</select>`) +
+      ${u ? '' : field('แพ็กเกจ', `<select name="plan" onchange="cfPlan()">${planList().map(([k,l,st]) => `<option value="${esc(k)}" ${k==='1'?'selected':''}>${esc(l)}${st && st.k !== 'ok' ? ' · ' + st.label : st ? ' · ' + st.label : ''}</option>`).join('')}</select>`) +
         field('ใช้ได้ถึงวันที่', `<input name="expiresAt" id="cfExp" type="date" value="${planDate('1', todayStr())}"><div class="hint">เว้นว่าง = ไม่มีวันหมดอายุ</div>`) +
         `<div class="field full pay-sec"><b>การชำระเงิน</b></div>` + payFields(planPrice('1', 'both'))}
       ${field('หมายเหตุ', `<input name="note" value="${esc(u ? u.note : '')}" placeholder="เช่น ชำระแล้ว 1,500 บาท">`, 'full')}
@@ -5023,7 +5102,7 @@ async function saveCustomer(id){
       await call2(() => Supa.admin('update', {userId:id, displayName:o.displayName, phone:o.phone, note:o.note, bizMode:o.bizMode}));
       await loadAdmin(); toast('บันทึกแล้ว'); closeModal(); return;
     }
-    const plan = (PLANS.find(p => p[0] === o.plan) || [,''])[1];
+    const plan = (planList().find(p => p[0] === o.plan) || [,''])[1];
     const r = await call2(() => Supa.admin('create', {email:o.email, password:o.password, displayName:o.displayName, phone:o.phone, note:o.note, bizMode:o.bizMode, expiresAt:o.expiresAt, plan}));
     // บัญชีสร้างแล้ว: บันทึกการชำระเงินต่อ (ถ้าพลาด บันทึกเพิ่มภายหลังได้ที่ปุ่มใบเสร็จของลูกค้า)
     let sale = null;
