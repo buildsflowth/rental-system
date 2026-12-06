@@ -353,6 +353,7 @@ body.is-staff [onclick^="delete"],body.is-staff [onclick^="unpay"],body.is-staff
 @keyframes spin{to{transform:rotate(360deg)}}
 .lock{position:fixed;inset:0;background:var(--bg);z-index:350;display:none;align-items:center;justify-content:center;padding:20px}
 .lock.show{display:flex}
+body.lock-up .modal{z-index:360} body.lock-up .toast-wrap{z-index:370}
 .lock .card{max-width:360px;width:100%;text-align:center}
 .lock input{text-align:center;font-size:22px;letter-spacing:.4em;margin:14px 0}
 .pw-wrap{position:relative;display:block}
@@ -1107,7 +1108,7 @@ let Supa = (() => {
     }
   }
   // ล้างข้อมูล: รหัสผ่านตรวจที่ฐานข้อมูล (BAD_PASSWORD)
-  const rpcErr = r => { if(r.error){ const m = r.error.message || ''; const k = (m.match(/BAD_PASSWORD|NOPERM|NOTHING|BAD_SCOPE/) || [])[0]; if(k){ const e = new Error(k); e.code = k; throw e; } } return chk(r); };
+  const rpcErr = r => { if(r.error){ const m = r.error.message || ''; const k = (m.match(/BAD_PASSWORD|NOPERM|NOTHING|BAD_SCOPE|HAS_PENDING|NO_SLIP|BAD_PLAN/) || [])[0]; if(k){ const e = new Error(k); e.code = k; throw e; } } return chk(r); };
   function readBlob(b){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); }); }
   async function download(p){
     if(!own(p)) return '';
@@ -1268,6 +1269,13 @@ let Supa = (() => {
       await need();
       const path = await upload('billing/slip', d);
       try { const r = chk(await client().from('vendor_invoices').update({slip_path:path}).eq('id', id).select().single()); await remove(old); return r; }
+      catch(e){ await remove(path); throw e; }
+    },
+    // ลูกค้ากดต่ออายุเอง: อัปโหลดสลิป แล้วสร้างใบแจ้งหนี้ (ยอดคิดที่ฐานข้อมูล) · ร้านได้แจ้งเตือนในแอป + อีเมล
+    async requestRenewal(months, d){
+      await need();
+      const path = await upload('billing/slip', d);
+      try { return rpcErr(await client().rpc('request_renewal', {p_months:+months, p_slip:path})); }
       catch(e){ await remove(path); throw e; }
     },
     // รูปสลิป: ของตัวเอง หรือแอดมินเปิดดูสลิปของลูกค้า (<ลูกค้า>/billing/...)
@@ -3901,7 +3909,7 @@ const NT = {
   list:[], seenAt:'', shown:{}, ready:false,
   reset(){ this.list = []; this.seenAt = ''; this.shown = {}; this.ready = false; $('#ntfs').innerHTML = ''; renderBell(); }
 };
-const NTF_ICON = {bill:'📝', pay:'💰', tenant:'👤', repair:'🔧', security:'🚨', daily:'⏰', account:'⚠️', stay:'🛏️', clean:'🧹'};
+const NTF_ICON = {bill:'📝', pay:'💰', tenant:'👤', repair:'🔧', security:'🚨', daily:'⏰', account:'⚠️', stay:'🛏️', clean:'🧹', renew:'💳'};
 function ntfPrefs(){ try { return Object.assign({sound:true, quiet:true, qs:22, qe:7}, JSON.parse(localStorage.getItem('rent_ntf') || '{}')); } catch(e){ return {sound:true, quiet:true, qs:22, qe:7}; } }
 function setNtfPrefs(p){ try { localStorage.setItem('rent_ntf', JSON.stringify(p)); } catch(e){} }
 const unreadN = () => NT.list.filter(x => !NT.seenAt || x.updated_at > NT.seenAt).length;
@@ -3958,7 +3966,13 @@ function stackNotifs(){
 function followLink(link){
   if(!link) return openNotifs();
   const [k, id] = String(link).split(':');
-  if(k === 'bill' && id && DB.bills.find(b => b.id === id)) return openInvoice(id);
+  if(k === 'renew'){   // ลูกค้าแนบสลิปต่ออายุ → หน้าผู้ขาย แท็บใบแจ้งหนี้ (สลิปรอตรวจ)
+    if(!isAdmin()) return;
+    closeModal(); AD.vtab = 'invoices'; AD.itab = 'slip';
+    if(!vendorView()) return setViewAs('vendor');
+    cur = 'admin'; render(); if(typeof loadAdmin === 'function') loadAdmin(); return;
+  }
+  if(k === 'bill'&& id && DB.bills.find(b => b.id === id)) return openInvoice(id);
   if(k === 'stay' && id && DB.stays.find(s => s.id === id)) return openStay(id);
   const page = {bill:'bills', bills:'bills', pay:'bills', tenant:'tenants', tenants:'tenants', repair:'repairs', settings:'settings', stay:'stays', stays:'stays', cleaning:'cleaning'}[k];
   if(page && pageAllowed(page)){ closeModal(); go(page); }
@@ -4209,14 +4223,18 @@ function showExpired(d){
     : d.reason === 'suspended' ? 'บัญชีถูกระงับการใช้งาน' : d.reason === 'missing' ? 'ไม่พบข้อมูลบัญชี' : 'บัญชีหมดอายุแล้ว';
   const msg = d.reason === 'staff-off' || d.reason === 'house-off' ? 'กรุณาติดต่อเจ้าของหอพัก' : d.reason === 'expired' ? `บัญชี <b>${esc(d.email || a.email)}</b> หมดอายุเมื่อ ${dateTH(a.expires_at)}<br>ข้อมูลของคุณยังอยู่ครบ ต่ออายุแล้วใช้งานต่อได้ทันที`
     : `บัญชี <b>${esc(d.email || a.email || '')}</b> ไม่สามารถใช้งานได้ในขณะนี้`;
+  const selfRenew = d.reason === 'expired' && !ME.staff && ((IS_SUPA && !SELF_HOST) || DEMO);
+  if(selfRenew){ DB.account = a; applyVendorCfg(d.vendorCfg); document.body.classList.add('lock-up'); }
   const card = $('#lock .card');
   card.dataset.mode = 'expired';
   card.innerHTML = `<div class="logo" style="margin:0 auto 10px;background:var(--bad)">${ic('lock')}</div>
     <h3 style="justify-content:center;margin:0">${title}</h3>
     <p class="sm muted" style="margin:8px 0 0">${msg}</p>
-    ${d.contact ? `<div class="sm" style="margin-top:14px;font-weight:600">ติดต่อเพื่อต่ออายุ</div>${contactHTML(d.contact)}` : '<p class="sm muted">กรุณาติดต่อผู้ดูแลระบบ</p>'}
+    ${selfRenew ? '<div id="lockRenew"></div>' : ''}
+    ${d.contact ? `<div class="sm" style="margin-top:14px;font-weight:600">${selfRenew ? 'สอบถาม / ติดต่อร้าน' : 'ติดต่อเพื่อต่ออายุ'}</div>${contactHTML(d.contact)}` : selfRenew ? '' : '<p class="sm muted">กรุณาติดต่อผู้ดูแลระบบ</p>'}
     <div style="display:flex;gap:8px;margin-top:16px"><button class="btn btn-block" onclick="load()">${ic('refresh')}ตรวจสอบอีกครั้ง</button><button class="btn btn-block" onclick="Supa.signOut()">ออกจากระบบ</button></div>`;
   $('#lock').classList.add('show'); $('#splash').classList.add('hide');
+  if(selfRenew) lockRenewInit(d);
 }
 function syncAccountUI(){
   const i = PAGES.findIndex(p => p.id === 'admin');
@@ -4336,9 +4354,73 @@ function priceCell(p, a){
   const f = isFounder(a) && left >= 0, full = planPrice(p, m), v = planPrice(p, m, f);
   return {full, v, f};
 }
-function renewLine(p, label){
-  const a = supAccount() || {}, c = priceCell(p, a);
-  return lineMsgUrl(`ต่ออายุระบบจัดการห้องพัก\nบัญชี: ${a.email || Supa && Supa.email || ''}\nแพ็กเกจ: ${label} (${BIZ_LABEL[a.biz_mode || BIZ]})\nยอด: ${fmt(c.v)} บาท${c.f ? ' (ราคารุ่นแรก)' : ''}`);
+// ---------- ลูกค้ากดต่ออายุเอง: ดูยอด + ช่องทางโอน → แนบสลิป → ส่งถึงร้าน (แจ้งเตือนในแอป + อีเมลร้าน) ----------
+const RENEW_WAIT = 'ร้านจะตรวจสลิปและต่ออายุให้ภายในประมาณ 15–60 นาที จากนั้นรีเฟรชแอปใหม่ (หรือปิดแล้วเปิดแอปอีกครั้ง) เพื่อใช้งานต่อด้วยวันหมดอายุใหม่';
+const renewPending = () => (SUP.invoices || []).find(x => x.source === 'customer' && x.status === 'open');
+const renewErr = e => e && e.code === 'HAS_PENDING' ? 'มีคำขอต่ออายุที่รอร้านตรวจอยู่แล้ว (เปลี่ยนสลิปได้ที่ใบแจ้งหนี้ด้านบน)' : e && e.code === 'NO_SLIP' ? 'กรุณาแนบสลิป'
+  : e && e.code === 'NOPERM' ? 'บัญชีนี้ต่ออายุเองไม่ได้ กรุณาติดต่อร้าน' : 'ส่งไม่สำเร็จ: ' + ((e && e.message) || e);
+function payInfoHTML(){
+  const P = PAY_INFO;
+  if(!P.accountNo && !P.promptPay) return `<p class="sm muted">ร้านยังไม่ได้ตั้งช่องทางโอนในระบบ สอบถามเลขบัญชีได้ที่ LINE ${esc(VENDOR.line)}</p>`;
+  const rowKV = (k, v, big) => v ? `<div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0"><span class="muted">${k}</span><b${big ? ' style="font-size:17px"' : ''}>${esc(v)}</b></div>` : '';
+  return `<div style="background:var(--egg);border-radius:var(--r-sm);padding:10px 14px;font-size:14px">
+    ${rowKV('ธนาคาร', P.bankName)}${rowKV('ชื่อบัญชี', P.accountName)}${rowKV('เลขที่บัญชี', P.accountNo, true)}${rowKV('พร้อมเพย์', P.promptPay, true)}</div>`;
+}
+function openRenewReq(p){
+  const pend = renewPending();
+  if(pend) return toast('มีคำขอต่ออายุ ' + pend.invoice_no + ' รอร้านตรวจอยู่แล้ว ' + 'รอประมาณ 15–60 นาทีแล้วรีเฟรชแอป', 'bad');
+  const a = supAccount() || {}, c = priceCell(p, a), l = (RENEW_PLANS.find(x => x[0] === p) || [p, p + ' เดือน'])[1];
+  initProof('rr', ''); PH_LABEL.rr = 'สลิปโอนเงิน';
+  openModal({title:'ต่ออายุ ' + l, size:'sm',
+    body:`<div class="bill-info"><div><div class="k">ต่ออายุ ${l} · ${BIZ_LABEL[a.biz_mode || BIZ]}</div><div class="v">${c.f ? 'ราคารุ่นแรก ลด 20%' : 'ราคาปกติ'}</div></div><div><div class="k">ยอดที่ต้องโอน</div><div class="v" style="font-size:22px">${baht(c.v)}</div></div></div>
+      <div class="field full"><span>1) โอนเงินเข้าบัญชีร้าน</span>${payInfoHTML()}</div>
+      <div class="field full"><span>2) แนบสลิปโอนเงิน <span class="req">*</span></span>${photoBox('rr')}</div>
+      <p class="hint" style="margin:6px 0 0">กดส่งแล้ว ระบบแจ้งร้านทันที (ในแอป + อีเมล) ไม่ต้องส่งทาง LINE · ${RENEW_WAIT}</p>`,
+    foot:`<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn btn-primary" id="rrSave" onclick="saveRenewReq('${p}')">${ic('check')}ส่งสลิป + แจ้งต่ออายุ</button>`});
+  redrawPhoto('rr');
+}
+async function saveRenewReq(p){
+  const ph = PH.rr || {};
+  if(!ph.pending) return toast('กรุณาแนบรูปสลิปโอนเงิน', 'bad');
+  $('#rrSave').disabled = true;
+  try {
+    let r;
+    if(DEMO){
+      const a = supAccount() || {}, c = priceCell(p, a), t = todayStr();
+      r = {id:'demo-rr-' + Date.now(), invoice_no:'INV' + String(+t.slice(0, 4) + 543).slice(-2) + t.slice(5, 7) + '-0002', source:'customer', email:a.email, customer_name:a.display_name, months:+p, biz_mode:a.biz_mode || BIZ,
+        description:'ต่ออายุ ' + (p === '12' ? '1 ปี' : p + ' เดือน') + (c.f ? ' (ราคารุ่นแรก)' : ''), amount:c.v, issue_date:t, due_date:t, status:'open', slip_path:ph.pending, slip_at:new Date().toISOString(), note:'ลูกค้าแจ้งต่ออายุในแอป'};
+    } else {
+      r = await call2(() => Supa.requestRenewal(p, ph.pending));
+      PHOTO_CACHE[r.slip_path] = Promise.resolve(ph.pending);
+    }
+    SUP.invoices = [r].concat((SUP.invoices || []).filter(i => i.id !== r.id));
+    closeModal(); if(!$('#lock').classList.contains('show')) render(); else renderLockRenew();
+    renewSentBox(r);
+  } catch(e){ toast(renewErr(e), 'bad'); if($('#rrSave')) $('#rrSave').disabled = false; }
+}
+function renewSentBox(r){
+  openModal({title:'ส่งสลิปถึงร้านแล้ว', size:'sm',
+    body:`<div style="text-align:center;padding:6px 0 2px"><div class="logo" style="margin:0 auto 10px;background:var(--ok)">${ic('check')}</div>
+      <b style="font-size:17px">${esc(r.description)} · ${baht(r.amount)}</b><div class="sm muted" style="margin-top:2px">เลขที่ ${esc(r.invoice_no)}</div>
+      <p style="margin:14px 0 0;line-height:1.7">${RENEW_WAIT}</p>
+      <p class="sm muted" style="margin:10px 0 0">ต่ออายุเสร็จแล้ว ใบเสร็จจะแสดงในเมนู บริการ & แพ็กเกจ</p></div>`,
+    foot:`<button class="btn" onclick="closeModal()">ตกลง</button><div style="flex:1"></div><button class="btn btn-primary" onclick="location.reload()">${ic('refresh')}รีเฟรชแอป</button>`});
+}
+// หน้าบัญชีหมดอายุ: ต่ออายุ + แนบสลิปได้เลย
+async function lockRenewInit(d){
+  if(DEMO){ renderLockRenew(); return; }
+  try { const r = await Supa.myService(); SUP.sales = r.sales; SUP.tickets = r.tickets; SUP.invoices = r.invoices; SUP.loaded = true; } catch(e){}
+  renderLockRenew();
+}
+function renderLockRenew(){
+  const el = $('#lockRenew'); if(!el) return;
+  const pend = renewPending();
+  el.innerHTML = pend ? `<div style="margin-top:14px;background:var(--ok-bg);border-radius:12px;padding:12px 14px;text-align:left;font-size:14px">
+      <b>ส่งสลิปแล้ว รอร้านต่ออายุ</b> · ${esc(pend.description)} ${baht(pend.amount)}<br>${RENEW_WAIT}</div>
+      <button class="btn btn-primary btn-block" style="margin-top:10px" onclick="location.reload()">${ic('refresh')}รีเฟรชแอป</button>`
+    : `<div class="sm" style="margin-top:14px;font-weight:600">ต่ออายุเลย (โอน + แนบสลิปในแอป)</div>
+      <div class="list" style="text-align:left;margin-top:6px">${RENEW_PLANS.map(([p, l]) => { const c = priceCell(p, supAccount() || {});
+        return `<div class="row"><div class="main"><div class="t">${l}</div></div><div class="amt">${baht(c.v)}</div><button class="btn btn-sm btn-primary" onclick="openRenewReq('${p}')">ต่ออายุ</button></div>`; }).join('')}</div>`;
 }
 VIEWS.support = () => {
   const P = PKG();
@@ -4360,8 +4442,8 @@ VIEWS.support = () => {
         <div class="list">${RENEW_PLANS.map(([p, l]) => { const c = priceCell(p, a);
           return `<div class="row"><div class="main"><div class="t">${l}</div><div class="s">${p === '1' ? 'จ่ายรายเดือน' : 'เฉลี่ย ' + baht(Math.round(c.v / +p)) + ' / เดือน'}</div></div>
             <div class="amt">${c.f && c.full !== c.v ? `<s class="sm muted" style="font-weight:400">${fmt(c.full)}</s> ` : ''}${baht(c.v)}</div>
-            <a class="btn btn-sm btn-soft" href="${renewLine(p, l)}" target="_blank" rel="noopener">แจ้งต่ออายุ</a></div>`; }).join('')}</div>
-        <p class="hint" style="margin-bottom:0">กด "แจ้งต่ออายุ" ระบบจะเปิดแชท LINE ร้าน (${esc(VENDOR.line)}) พร้อมข้อความ → โอนเงินแล้วส่งสลิปในแชท ร้านจะต่ออายุและออกใบเสร็จให้ในหน้านี้</p></div>
+            <button class="btn btn-sm btn-primary" onclick="openRenewReq('${p}')">ต่ออายุ</button></div>`; }).join('')}</div>
+        <p class="hint" style="margin-bottom:0">กด "ต่ออายุ" → โอนเงินตามยอด → แนบสลิปในหน้าเดียวกัน ระบบส่งถึงร้านทันที ร้านตรวจสลิปแล้วต่ออายุ + ออกใบเสร็จให้ในหน้านี้ (ประมาณ 15–60 นาที)</p></div>
       <div class="card"><h3>${ic('check')}สิ่งที่รวมในแพ็กเกจ</h3>
         <div class="list">${[
           ['door', `ห้องพักสูงสุด ${ROOM_LIMIT} ห้อง`, 'รายเดือน/รายวันตามรูปแบบที่เลือก'],
@@ -4533,13 +4615,15 @@ function openInvoiceDoc(x, foot){
 function myInvoiceCard(){
   const list = SUP.invoices || [];
   if(!list.length) return '';
-  return `<div class="card" style="border:1.5px solid var(--warn)"><h3>${ic('receipt')}ใบแจ้งหนี้รอชำระ</h3>
+  return `<div class="card" style="border:1.5px solid var(--warn)"><h3>${ic('receipt')}${list.every(x => x.slip_path) ? 'รอร้านตรวจสลิปและต่ออายุ' : 'ใบแจ้งหนี้รอชำระ'}</h3>
     <div class="stack" style="gap:10px">${list.map(x => { const st = INV_ST[invState(x)], late = x.due_date && x.due_date < todayStr();
       return `<div class="v-item"><div class="hd"><div><b>${esc(x.description || 'ค่าบริการ')}</b><div class="sm muted">${esc(x.invoice_no)} · ครบกำหนด <span${late ? ' style="color:var(--bad);font-weight:600"' : ''}>${x.due_date ? dateTH(x.due_date) : '-'}</span></div></div>
         <div style="text-align:right"><div style="font-size:20px;font-weight:700">${baht(x.amount)}</div><span class="badge ${st[1]}">${st[0]}</span></div></div>
         <div class="ft"><button class="btn btn-sm" onclick="openMyInvoice('${esc(x.id)}')">${ic('eye')}ดูใบแจ้งหนี้ / ช่องทางชำระ</button>
-          <button class="btn btn-sm btn-primary" onclick="openMySlip('${esc(x.id)}')">${ic('camera')}${x.slip_path ? 'เปลี่ยนสลิป' : 'แนบสลิปโอนเงิน'}</button></div></div>`; }).join('')}</div>
-    <p class="hint" style="margin-bottom:0">แนบสลิปแล้วร้านจะตรวจยอด ต่ออายุ และออกใบเสร็จให้ในหน้านี้</p></div>`;
+          <button class="btn btn-sm ${x.slip_path ? '' : 'btn-primary'}" onclick="openMySlip('${esc(x.id)}')">${ic('camera')}${x.slip_path ? 'เปลี่ยนสลิป' : 'แนบสลิปโอนเงิน'}</button>
+          ${x.slip_path ? `<button class="btn btn-sm btn-primary" onclick="location.reload()">${ic('refresh')}รีเฟรชแอป</button>` : ''}</div>
+        ${x.slip_path ? `<div class="sm" style="margin-top:8px;background:var(--ok-bg);border-radius:var(--r-sm);padding:8px 12px">ส่งสลิปถึงร้านแล้ว · ${RENEW_WAIT}</div>` : ''}</div>`; }).join('')}</div>
+    <p class="hint" style="margin-bottom:0">แนบสลิปแล้วระบบแจ้งร้านทันที (ในแอป + อีเมล) ร้านจะตรวจยอด ต่ออายุ และออกใบเสร็จให้ในหน้านี้</p></div>`;
 }
 function openMyInvoice(id){ const x = (SUP.invoices || []).find(i => i.id === id); if(x) openInvoiceDoc(x); }
 function openMySlip(id){
@@ -4559,7 +4643,7 @@ async function saveMySlip(id){
     const r = DEMO ? Object.assign({}, x, {slip_path:p.pending, slip_at:new Date().toISOString()}) : await call2(() => Supa.invoiceSlip(id, p.pending, x.slip_path));
     if(!DEMO) PHOTO_CACHE[r.slip_path] = Promise.resolve(p.pending);
     SUP.invoices = SUP.invoices.map(i => i.id === id ? r : i);
-    toast('ส่งสลิปถึงร้านแล้ว'); closeModal(); render();
+    closeModal(); render(); renewSentBox(r);
   } catch(e){ toast(e.message || String(e), 'bad'); $('#isSave').disabled = false; }
 }
 // @admin-begin (หน้าจัดการลูกค้า: ตัดออกจากชุดขายระบบส่วนตัว)
@@ -4802,7 +4886,7 @@ function vdInvoiceTab(){
 function vdInvoiceItem(x){
   const s = invState(x), st = INV_ST[s], late = x.status === 'open' && x.due_date && x.due_date < todayStr();
   return `<div class="v-item"${s === 'slip' ? ' style="border-color:var(--info)"' : ''}><div class="hd">
-      <div><b>${esc(x.customer_name || x.email)}</b> <span class="sm muted">${esc(x.invoice_no)}</span>
+      <div><b>${esc(x.customer_name || x.email)}</b> <span class="sm muted">${esc(x.invoice_no)}</span>${x.source === 'customer' ? ' <span class="badge b-info">ลูกค้าแจ้งต่ออายุในแอป</span>' : ''}
         <div class="sm muted">${esc(x.description || '')} · ออก ${dateTH(x.issue_date)} · ครบกำหนด <span${late ? ' style="color:var(--bad);font-weight:600"' : ''}>${x.due_date ? dateTH(x.due_date) : '-'}</span>${x.status === 'paid' ? ' · ชำระ ' + dateTH(x.paid_at) : ''}</div></div>
       <div style="text-align:right"><div style="font-size:19px;font-weight:700">${baht(x.amount)}</div><span class="badge ${st[1]}">${st[0]}</span></div></div>
     <div class="ft">
@@ -5320,7 +5404,8 @@ function vendorDemoBoot(){
   let ic2 = 0;
   const inv = (u, months, amount, desc, extra) => Object.assign({id:'demo-i' + (++ic2), invoice_no:'INV' + String(+T.slice(0, 4) + 543).slice(2) + T.slice(5, 7) + '-' + String(ic2).padStart(4, '0'),
     user_id:u.user_id, email:u.email, customer_name:u.display_name, months, biz_mode:u.biz_mode, description:desc, amount, issue_date:d(-3), due_date:u.expires_at, status:'open', slip_path:'', note:'', created_at:d(-3) + 'T08:00:00'}, extra || {});
-  const invoices = [inv(C[1], 3, 669, 'ต่ออายุ 3 เดือน (ราคารุ่นแรก)', {slip_path:img, slip_at:d(-1) + 'T19:20:00'}), inv(C[6], 1, 199, 'ต่ออายุ 1 เดือน (ราคารุ่นแรก)'),
+  const invoices = [inv(C[4], 1, 299, 'ต่ออายุ 1 เดือน', {source:'customer', slip_path:img, slip_at:T + 'T08:40:00', issue_date:T, due_date:T, note:'ลูกค้าแจ้งต่ออายุในแอป', created_at:T + 'T08:40:00'}),
+    inv(C[1], 3, 669, 'ต่ออายุ 3 เดือน (ราคารุ่นแรก)', {slip_path:img, slip_at:d(-1) + 'T19:20:00'}),inv(C[6], 1, 199, 'ต่ออายุ 1 เดือน (ราคารุ่นแรก)'),
     inv(C[0], 3, 799, 'ต่ออายุ 3 เดือน (ราคารุ่นแรก)', {status:'paid', paid_at:d(-3), sale_id:sales[0].id, issue_date:d(-8), due_date:d(-1)})];
   const anns = [{id:'demo-a1', title:'อัปเดตใหม่: เมนู บริการ & แพ็กเกจ', body:'ดูวันหมดอายุ ใบเสร็จ และแจ้งปัญหาถึงร้านได้ในเมนูตั้งค่า', level:'ok', until:d(14), active:true, created_at:d(-1) + 'T10:00:00'}];
   const tickets = [{id:'demo-t1', user_id:C[2].user_id, email:C[2].email, customer_name:C[2].display_name, topic:'แจ้งปัญหาการใช้งาน', subject:'พิมพ์ใบแจ้งหนี้แล้วโลโก้ไม่ขึ้น', detail:'ใช้มือถือ Android กดพิมพ์แล้วโลโก้หาย', status:'open', reply:'', created_at:d(-1) + 'T14:12:00'},
