@@ -3917,7 +3917,7 @@ const NT = {
   list:[], seenAt:'', shown:{}, ready:false,
   reset(){ this.list = []; this.seenAt = ''; this.shown = {}; this.ready = false; $('#ntfs').innerHTML = ''; renderBell(); }
 };
-const NTF_ICON = {bill:'📝', pay:'💰', tenant:'👤', repair:'🔧', security:'🚨', daily:'⏰', account:'⚠️', stay:'🛏️', clean:'🧹', renew:'💳'};
+const NTF_ICON = {bill:'📝', pay:'💰', tenant:'👤', repair:'🔧', security:'🚨', daily:'⏰', account:'⚠️', stay:'🛏️', clean:'🧹', renew:'💳', renewed:'✅'};
 function ntfPrefs(){ try { return Object.assign({sound:true, quiet:true, qs:22, qe:7}, JSON.parse(localStorage.getItem('rent_ntf') || '{}')); } catch(e){ return {sound:true, quiet:true, qs:22, qe:7}; } }
 function setNtfPrefs(p){ try { localStorage.setItem('rent_ntf', JSON.stringify(p)); } catch(e){} }
 const unreadN = () => NT.list.filter(x => !NT.seenAt || x.updated_at > NT.seenAt).length;
@@ -3982,7 +3982,7 @@ function followLink(link){
   }
   if(k === 'bill'&& id && DB.bills.find(b => b.id === id)) return openInvoice(id);
   if(k === 'stay' && id && DB.stays.find(s => s.id === id)) return openStay(id);
-  const page = {bill:'bills', bills:'bills', pay:'bills', tenant:'tenants', tenants:'tenants', repair:'repairs', settings:'settings', stay:'stays', stays:'stays', cleaning:'cleaning'}[k];
+  const page = {bill:'bills', bills:'bills', pay:'bills', tenant:'tenants', tenants:'tenants', repair:'repairs', settings:'settings', stay:'stays', stays:'stays', cleaning:'cleaning', support:'support'}[k];
   if(page && pageAllowed(page)){ closeModal(); go(page); }
 }
 async function openNotifs(){
