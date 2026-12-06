@@ -3940,6 +3940,7 @@ async function loadNotifs(){
 }
 function onNotif(x){
   upsertNotif(x); renderBell();
+  if(['ticket', 'renew', 'renewed', 'ann', 'account'].includes(x.kind)) bgRefresh(true);   // ร้านตอบ/ต่ออายุ → ข้อมูลหน้าบริการอัปเดตทันที
   if(NT.shown[x.id] === x.cnt) return;   // เคยเด้งแล้ว
   NT.shown[x.id] = x.cnt;
   popNotif(x, true);
@@ -4362,15 +4363,37 @@ function supDemoSeed(){
   SUP.invoices = [{id:'demo-inv-1', invoice_no:'INV' + String(+t.slice(0, 4) + 543).slice(-2) + t.slice(5, 7) + '-0001', email:a.email, customer_name:a.display_name, months:3, biz_mode:BIZ,
     description:'ต่ออายุ 3 เดือน (ราคารุ่นแรก)', amount:planPrice('3', BIZ, true), issue_date:t, due_date:addDays2(t, 7), status:'open', slip_path:'', note:''}];
 }
-async function loadSupport(){
+async function loadSupport(silent){
   if(PKG().k !== 'A' || !pageAllowed('support')) return;
   try {
     if(DEMO){ if(!SUP.loaded) supDemoSeed(); }
     else { const r = await Supa.myService(); SUP.sales = r.sales; SUP.tickets = r.tickets; SUP.invoices = r.invoices; }
     SUP.loaded = true; SUP.err = '';
-  } catch(e){ SUP.err = (e && e.message) || String(e); }
-  if(cur === 'support') render(); else renderNav();
+  } catch(e){ if(silent) return; SUP.err = (e && e.message) || String(e); }
+  if(cur === 'support' && !(silent && userTyping())) render(); else renderNav();
 }
+// อัปเดตข้อมูลเบื้องหลัง (ร้านตอบเรื่อง / ต่ออายุสำเร็จ / ลูกค้าแจ้งเรื่องใหม่) โดยไม่ต้องกดรีเฟรช
+// เรียกเมื่อ: มีแจ้งเตือนใหม่ · กลับมาเปิดแอป · ทุก 30 วินาทีขณะอยู่หน้า บริการ & แพ็กเกจ / ผู้ขายระบบ · เข้าหน้านั้น
+// ไม่วาดหน้าใหม่ขณะกำลังพิมพ์ (กันข้อความที่พิมพ์ค้างหาย)
+function userTyping(){
+  const a = document.activeElement;
+  if(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
+  return [...document.querySelectorAll('#tkForm input, #tkForm textarea')].some(e => e.value.trim());
+}
+let BG_AT = 0;
+async function bgRefresh(force){
+  if(DEMO || !STAFF_ON || ME.staff || document.hidden) return;
+  if(!force && Date.now() - BG_AT < 15000) return;
+  BG_AT = Date.now();
+  try {
+    if(typeof isAdmin === 'function' && isAdmin()){
+      if(typeof loadAdmin === 'function' && AD.loaded && vendorView()) await loadAdmin(true);
+      else if(typeof loadTicketCount === 'function') await loadTicketCount();
+    } else if(PKG().k === 'A') await loadSupport(true);
+  } catch(e){}
+}
+setInterval(() => { if(cur === 'support' || cur === 'admin') bgRefresh(); }, 30000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) bgRefresh(true); });
 function priceCell(p, a){
   const m = (a && a.biz_mode) || BIZ, left = a && a.expires_at ? daysUntil(a.expires_at) : 0;
   const f = isFounder(a) && left >= 0, full = planPrice(p, m), v = planPrice(p, m, f);
@@ -4491,7 +4514,7 @@ VIEWS.support = () => {
           : emptyBox('chat', 'ยังไม่มีเรื่องที่แจ้ง')}</div>
     </div></div>`;
 };
-AFTER.support = () => { if(!SUP.loaded && PKG().k === 'A') loadSupport(); };
+AFTER.support = () => { if(PKG().k !== 'A') return; if(!SUP.loaded) loadSupport(); else bgRefresh(); };
 function ticketFormCard(hint){
   return `<div class="card"><h3>${ic('chat')}แจ้งปัญหา / สอบถาม</h3>
     <p class="sm muted" style="margin-top:0">${hint}</p>
@@ -4777,14 +4800,15 @@ VIEWS.admin = () => {
 // หน้าขายระบบ (github\sell.html อยู่โฟลเดอร์เดียวกับแอป)
 const sellPageUrl = () => location.origin + location.pathname.replace(/[^/]*$/, '') + 'sell.html';
 AFTER.admin = () => { if(!AD.loaded) loadAdmin(); else if(AD.vtab === 'customers') renderAdminList(); };
-async function loadAdmin(){
+async function loadAdmin(silent){
   try {
     const safe = p => p.catch(() => []);
-    const [r, inv, anns, tks] = await call2(() => Promise.all([Supa.admin('list'), safe(Supa.invoices()), safe(Supa.anns()), safe(Supa.tickets())]));
+    const all = () => Promise.all([Supa.admin('list'), safe(Supa.invoices()), safe(Supa.anns()), safe(Supa.tickets())]);
+    const [r, inv, anns, tks] = silent === true ? await all() : await call2(all);
     AD.users = r.users || []; AD.sales = r.sales || []; AD.me = r.me; AD.config = r.config || {};
     AD.invoices = inv; AD.anns = anns; SUP.adminTickets = tks; AD.loaded = true;
-    vdCountNav(); if(cur === 'admin') render();
-  } catch(e){ const el = $('#adminList'); if(el) el.innerHTML = emptyBox('alert', 'โหลดข้อมูลไม่สำเร็จ: ' + esc(e.message || e), `<button class="btn btn-primary" onclick="loadAdmin()">ลองอีกครั้ง</button>`); }
+    vdCountNav(); if(cur === 'admin' && !(silent === true && userTyping())) render();
+  } catch(e){ if(silent === true) return; const el = $('#adminList'); if(el) el.innerHTML = emptyBox('alert', 'โหลดข้อมูลไม่สำเร็จ: ' + esc(e.message || e), `<button class="btn btn-primary" onclick="loadAdmin()">ลองอีกครั้ง</button>`); }
 }
 // เปิดแอป: นับเรื่องรอตอบ + สลิปรอตรวจ ขึ้นตัวเลขที่เมนู
 async function loadTicketCount(){
