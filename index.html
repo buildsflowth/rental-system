@@ -58,6 +58,10 @@ body.can-logo .logo:hover::after{opacity:1}
 .brand-edit{border:0;background:none;color:var(--muted);font-size:12px;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
 .brand-edit svg.i{width:13px;height:13px}
 .brand-edit:hover{color:var(--brown)}
+body.vendor-view .brand-edit{display:none}
+body.vendor-view .logo{pointer-events:none}
+body.vendor-view .logo::after{display:none}
+#nav .view-sw{border-top:1px solid var(--line);margin-top:8px;padding-top:12px;border-radius:0 0 12px 12px;color:var(--brown);font-weight:600}
 .nav{padding:12px;overflow-y:auto;flex:1}
 .nav-sec{font-size:11px;letter-spacing:.06em;color:var(--muted);padding:14px 12px 6px;text-transform:uppercase}
 button.nav-sec{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-radius:10px;font-family:inherit;cursor:pointer;text-align:left}
@@ -987,6 +991,7 @@ let Supa = (() => {
         ME = {staff:false, uid:'', ownerId:'', name:'', canExp:true, canRep:true, canDisc:true}; STAFF = []; applyRole(); NT.reset();
         Object.assign(AD, {users:[], me:'', config:{}, q:'', tab:'all', loaded:false, vtab:'overview', invoices:[], anns:[], sales:[]});
         Object.assign(SUP, {loaded:false, sales:[], tickets:[], invoices:[], adminTickets:[], adminOpen:0});
+        VIEW_AS = ''; try { sessionStorage.removeItem('rent_view'); } catch(e){}
         syncAccountUI(); $('#view').innerHTML = ''; showLock();
       }
     });
@@ -1405,6 +1410,20 @@ function renderNav(){
   const CNT = {bills:unpaid, repairs:rep, stays: hasDaily() ? stayTodos().length : 0, cleaning: hasDaily() ? dirtyRooms().length : 0,
     support: SUP.tickets.filter(t => t.status === 'answered').length + SUP.invoices.filter(x => x.status === 'open' && !x.slip_path).length, admin: SUP.adminOpen};
   const badge = id => CNT[id] ? `<span class="cnt">${CNT[id]}</span>` : '';
+  // ปุ่มสลับส่วน (เฉพาะแอดมินร้าน)
+  const sw = isAdmin() ?`<a class="pwa-install view-sw" onclick="switchView()">${ic(vendorView() ? 'home' : 'shop')}<span>${vendorView() ? 'ไปหน้าระบบห้องพัก' : 'ไปหน้าผู้ขายระบบ'}</span>${!vendorView() && SUP.adminOpen ? `<span class="cnt">${SUP.adminOpen}</span>` : ''}</a>` : '';
+  if(vendorView() && typeof VD_TABS !== 'undefined'){
+    const vc = {invoices: AD.loaded ? vdSlipWait().length : 0, tickets: SUP.adminOpen || 0};
+    const vb = k => vc[k] ? `<span class="cnt">${vc[k]}</span>` : '';
+    $('#nav').innerHTML = `<div class="nav-grp has-active" data-sec="ผู้ขายระบบ"><button type="button" class="nav-sec" onclick="toggleNavSec(this)" aria-expanded="true">ผู้ขายระบบ<i class="dot"></i>${chevSvg()}</button><div class="nav-body"><div>` +
+      VD_TABS.map(([k, l, i]) => `<a class="${AD.vtab === k ? 'active' : ''}" onclick="vdGo('${k}')">${ic(i)}<span>${l}</span>${vb(k)}</a>`).join('') +
+      `<a onclick="window.open(sellPageUrl(), '_blank')">${ic('ext')}<span>หน้าขายระบบ</span></a></div></div></div>` + sw;
+    $('#bottomNav').innerHTML = ['overview', 'customers', 'invoices', 'tickets'].map(k => { const t = VD_TABS.find(x => x[0] === k);
+      return `<a class="${AD.vtab === k ? 'active' : ''}" onclick="vdGo('${k}')">${ic(t[2])}<span>${t[1]}</span>${vb(k)}</a>`; }).join('') +
+      `<a class="${['overview', 'customers', 'invoices', 'tickets'].includes(AD.vtab) ? '' : 'active'}" onclick="openDrawer()">${ic('menu')}<span>เมนูอื่น</span></a>`;
+    $('#sideFoot').innerHTML = 'โหมดผู้ขายระบบ · เชื่อมต่อ Supabase แล้ว';
+    return;
+  }
   // จัดกลุ่มเมนูตามหัวข้อ (หลัก/รายงาน/ตั้งค่า) กดหัวข้อเพื่อพับ/กาง (จำไว้ในเครื่อง)
   const groups = [];
   PAGES.forEach(p => { if(p.sec || !groups.length) groups.push({sec: p.sec || '', items: []}); if(pageAllowed(p.id)) groups[groups.length-1].items.push(p); });
@@ -1417,7 +1436,7 @@ function renderNav(){
       `<button type="button" class="nav-sec" onclick="toggleNavSec(this)" aria-expanded="${!closed.includes(g.sec)}">${g.sec}<i class="dot"></i>${sum ? `<span class="cnt">${sum}</span>` : ''}${chev}</button>` +
       `<div class="nav-body"><div>` + g.items.map(p =>
         `<a class="${cur===p.id?'active':''}" onclick="go('${p.id}')">${ic(p.icon)}<span>${p.label}</span>${badge(p.id)}</a>`).join('') +
-      `</div></div></div>`; }).join('') +
+      `</div></div></div>`; }).join('') + sw +
     (window.PWA ? `<a class="pwa-install" onclick="closeDrawer();PWA.install()">${ic('download')}<span>ติดตั้งแอปลงเครื่อง</span></a>` : '');
   const bot = BIZ === 'daily' ? ['dashboard','calendar','stays','rooms'] : BOTTOM;
   const SHORT = {calendar:'ปฏิทิน', stays:'การจอง'};
@@ -1426,6 +1445,8 @@ function renderNav(){
     `<a class="${bot.includes(cur)?'':'active'}" onclick="openDrawer()">${ic('menu')}<span>เมนูอื่น</span></a>`;
   $('#sideFoot').innerHTML = IS_GAS ? 'เชื่อมต่อ Google Sheet แล้ว' : IS_SUPA ? 'เชื่อมต่อ Supabase แล้ว' : 'โหมดทดลอง (Local)';
 }
+const chevSvg = () => '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+function vdGo(k){ AD.vtab = k; cur = 'admin'; closeDrawer(); render(); window.scrollTo(0, 0); }
 // หมวดที่ผู้ใช้กดพับ: จำไว้เฉพาะระหว่างใช้งาน เข้าสู่ระบบใหม่/เปิดแอปใหม่ = กางทุกหมวด
 let NAV_CLOSED = [];
 function navClosed(){ return NAV_CLOSED; }
@@ -1487,19 +1508,21 @@ async function removeLogo(){
   try { await call('RemoveLogo'); DB.settings.logoImage = ''; applyBrand(); toast('ลบรูปแล้ว'); } catch(e){}
 }
 function applyBrand(){
-  const name = S().systemName || 'ระบบจัดการห้องพัก';
-  $('#brandLogo').innerHTML = logoHTML(LOGO_ON ? S().logoImage : '');
+  const vv = vendorView(), name = vv ? 'ผู้ขายระบบ' : (S().systemName || 'ระบบจัดการห้องพัก');
+  document.body.classList.toggle('vendor-view', vv);
+  $('#brandLogo').innerHTML = vv ? ic('shop') : logoHTML(LOGO_ON ? S().logoImage : '');
   $('#brandLogo').title = canEditLogo() ? 'เปลี่ยนรูปโปรไฟล์ที่พัก' : '';
   document.body.classList.toggle('can-logo', canEditLogo());
   $('#brandName').textContent = name; document.title = name;
   if(IS_GAS){ try { google.script.host.setTitle && google.script.host.setTitle(name); } catch(e){} }
 }
-function go(page){ cur = pageAllowed(page) ? page : 'dashboard'; closeDrawer(); render(); window.scrollTo(0,0); try { localStorage.setItem('rent_page', page); } catch(e){} }
+function go(page){ cur = pageAllowed(page) ? page : homePage(); closeDrawer(); render(); window.scrollTo(0,0); try { if(page !== 'admin') localStorage.setItem('rent_page', page); } catch(e){} }
 function render(){
-  if(!pageAllowed(cur)) cur = 'dashboard';
+  if(!pageAllowed(cur)) cur = homePage();
   renderNav();
   const p = PAGES.find(x => x.id === cur) || PAGES[0];
-  $('#pageTitle').textContent = p.label;
+  const vt = vendorView() && typeof VD_TABS !== 'undefined' ? VD_TABS.find(t => t[0] === AD.vtab) : null;
+  $('#pageTitle').textContent = vt ? vt[1] : p.label;
   $('#view').innerHTML = VIEWS[p.id]();
   AFTER[p.id] && AFTER[p.id]();
 }
@@ -3582,7 +3605,40 @@ async function saveDailySettings(){
 const OWNER_PAGES = ['payment'];
 const DAILY_PAGES = ['calendar','stays','cleaning','guests'];
 const MONTHLY_PAGES = ['bills','tenants','history'];
+// แอดมินร้าน (เจ้าของระบบ) เลือกเข้าได้ 2 ส่วน: 'user' = ระบบห้องพักของตัวเอง · 'vendor' = ผู้ขายระบบ
+// ถามทุกครั้งที่เปิดแอป/เข้าสู่ระบบ (จำไว้ระหว่างเปิดแท็บนั้น) · สลับได้ตลอดจากเมนูข้าง
+let VIEW_AS = '';
+const vendorView = () => isAdmin() && VIEW_AS === 'vendor';
+const homePage = () => vendorView() ? 'admin' : 'dashboard';
+function pickViewAs(){
+  if(!isAdmin()){ VIEW_AS = ''; return; }
+  if(DEMO_VENDOR){ if(!VIEW_AS) VIEW_AS = 'vendor'; return; }
+  let s = '', last = '';
+  try { s = sessionStorage.getItem('rent_view') || ''; last = localStorage.getItem('rent_view_last') || ''; } catch(e){}
+  if(s){ VIEW_AS = s; return; }
+  VIEW_AS = last || 'user';
+  setTimeout(openViewPicker, 300);
+}
+function openViewPicker(){
+  if(!isAdmin()) return;
+  const opt = [['user', 'home', 'ระบบจัดการห้องพัก', 'ใช้งานที่พักของคุณ: ห้อง บิล การจอง รายงาน'],
+    ['vendor', 'shop', 'ผู้ขายระบบ', 'ลูกค้า ใบแจ้งหนี้ ราคาแพ็กเกจ ประกาศ และเรื่องที่ลูกค้าแจ้ง']];
+  openModal({title:'เข้าใช้งานส่วนไหน?', size:'sm',
+    body:`<p class="muted sm" style="margin:0 0 12px">สลับได้ตลอดจากเมนูด้านซ้าย (มือถือ: เมนูอื่น)</p><div class="demo-pick">${opt.map(([v, i, t, d]) =>
+      `<a class="demo-opt${VIEW_AS === v ? ' on' : ''}" onclick="setViewAs('${v}')"><span class="demo-ic">${ic(i)}</span><span><b>${t}</b><small>${d}</small></span></a>`).join('')}</div>`});
+}
+function setViewAs(v){
+  VIEW_AS = v === 'vendor' ? 'vendor' : 'user';
+  try { sessionStorage.setItem('rent_view', VIEW_AS); localStorage.setItem('rent_view_last', VIEW_AS); } catch(e){}
+  let p = '';
+  if(VIEW_AS === 'user'){ try { p = localStorage.getItem('rent_page') || ''; } catch(e){} }
+  cur = VIEW_AS === 'vendor' ? 'admin' : (p && p !== 'admin' && pageAllowed(p) ? p : 'dashboard');
+  closeModal(); closeDrawer(); applyBrand(); render(); window.scrollTo(0, 0);
+}
+function switchView(){ setViewAs(vendorView() ? 'user' : 'vendor'); }
 function pageAllowed(id){
+  if(vendorView()) return id === 'admin';
+  if(id === 'admin' && isAdmin() && VIEW_AS !== 'vendor') return false;
   if(DAILY_PAGES.includes(id) && !(DAILY_ON && (BIZ === 'daily' || hasDaily()))) return false;
   if(MONTHLY_PAGES.includes(id) && !MONTHLY_ON()) return false;
   // บริการ & แพ็กเกจ: เฉพาะเจ้าของที่พัก (แอดมินร้านใช้หน้าจัดการลูกค้าแทน)
@@ -3598,7 +3654,7 @@ function applyRole(){
   document.body.classList.toggle('can-logo', canEditLogo());
   if($('#brandLogo')) $('#brandLogo').title = canEditLogo() ? 'เปลี่ยนรูปโปรไฟล์ที่พัก' : '';
   const st = PAGES.find(p => p.id === 'settings'); if(st) st.label = ME.staff ? 'บัญชีของฉัน' : 'ตั้งค่าระบบ';
-  if(!pageAllowed(cur)) cur = 'dashboard';
+  if(!pageAllowed(cur)) cur = homePage();
   $('#bellBtn').classList.toggle('hide', !(STAFF_ON && ME.uid));
 }
 // ชื่อคนที่บันทึก/แก้ไขรายการ
@@ -4461,7 +4517,8 @@ VIEWS.admin = () => {
   if(!isAdmin()) return emptyBox('lock', 'เฉพาะผู้ดูแลระบบ');
   const tk = (SUP.adminTickets || []).filter(t => t.status === 'open').length, sl = vdSlipWait().length;
   const badge = {invoices: sl, tickets: tk, overview: 0};
-  const head = `<div class="toolbar"><div class="chips">${VD_TABS.map(([k, l, i]) => `<button class="chip ${AD.vtab === k ? 'active' : ''}" onclick="AD.vtab='${k}';render()">${l}${badge[k] ? `<span class="c" style="background:var(--warn);color:#fff">${badge[k]}</span>` : ''}</button>`).join('')}</div>
+  const head = vendorView() ? `<div class="toolbar"><div class="grow"></div><a class="btn btn-sm" href="${esc(sellPageUrl())}" target="_blank" rel="noopener">${ic('ext')}หน้าขายระบบ</a><button class="btn btn-sm" onclick="loadAdmin()">${ic('refresh')}รีเฟรช</button></div>`
+    : `<div class="toolbar"><div class="chips">${VD_TABS.map(([k, l, i]) => `<button class="chip ${AD.vtab === k ? 'active' : ''}" onclick="AD.vtab='${k}';render()">${l}${badge[k] ? `<span class="c" style="background:var(--warn);color:#fff">${badge[k]}</span>` : ''}</button>`).join('')}</div>
     <div class="grow"></div><a class="btn btn-sm" href="${esc(sellPageUrl())}" target="_blank" rel="noopener">${ic('ext')}หน้าขายระบบ</a><button class="btn btn-sm" onclick="loadAdmin()">${ic('refresh')}รีเฟรช</button></div>`;
   if(!AD.loaded) return head + `<div class="card" id="adminList">${emptyBox('refresh', 'กำลังโหลดข้อมูลผู้ขาย…')}</div>`;
   const body = {overview:vdOverview, customers:vdCustomerTab, invoices:vdInvoiceTab, prices:vdPriceTab, ann:vdAnnTab, tickets:vdTicketTab}[AD.vtab] || vdOverview;
@@ -5123,7 +5180,7 @@ function vendorDemoBoot(){
   DB.account = {is_admin:true, email:'admin@example.com', active:true};
   DB.anns = anns.slice();
   Object.assign(PAY_INFO, {bankName:'ธนาคารตัวอย่าง', accountName:'ร้านตัวอย่าง', accountNo:'000-0-00000-0', promptPay:'', note:''});
-  cur = 'admin';
+  if(!VIEW_AS){ VIEW_AS = 'vendor'; cur = 'admin'; }
   const bn = $('#demoBanner');
   if(bn) bn.querySelector('div').innerHTML = '<b>ตัวอย่างหน้าผู้ขายระบบ</b> — ข้อมูลลูกค้า ใบแจ้งหนี้ และยอดเงินเป็นข้อมูลสมมติ กดลองได้ทุกปุ่ม รีเฟรชหน้าแล้วข้อมูลจะกลับเป็นตัวอย่างเดิม';
 }
@@ -5147,8 +5204,10 @@ async function load(quiet){
     setBiz(DEMO ? (location.search.match(/[?&]mode=(daily|monthly)/) || [])[1]
       : d.account && !d.account.is_admin ? d.account.biz_mode
       : IS_GAS ? DB.settings.bizMode : SELF_HOST ? SUPA_CFG.bizMode : 'both');    LIVE_DIRTY = false;
+    if(!quiet || !isAdmin()) pickViewAs();
     if(STAFF_ON) applyRole();
     syncAccountUI();
+    if(vendorView() && !quiet) cur = 'admin';
     applyBrand(); render();
     if(STAFF_ON){ startLive(); if(!NT.ready) loadNotifs().catch(() => {}); }
     // บริการ & แพ็กเกจ: โหลดเรื่องที่ร้านตอบกลับ (ลูกค้า) / นับเรื่องที่ลูกค้าแจ้งเข้ามา (แอดมิน) เพื่อขึ้นตัวเลขที่เมนู
