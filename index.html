@@ -58,6 +58,13 @@ body.can-logo .logo:hover::after{opacity:1}
 .brand-edit{border:0;background:none;color:var(--muted);font-size:12px;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
 .brand-edit svg.i{width:13px;height:13px}
 .brand-edit:hover{color:var(--brown)}
+.clr-opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
+.clr-opt input{margin-top:5px;flex:none;width:18px;height:18px;accent-color:var(--bad)}
+.clr-opt small{display:block;color:var(--muted);font-size:13px;line-height:1.5;margin-top:2px}
+.clr-opt:has(input:checked){border-color:var(--bad);background:rgba(192,57,43,.06)}
+.clr-opt:has(input:disabled){opacity:.55;cursor:default}
+.clr-warn{background:rgba(192,57,43,.08);color:var(--bad);border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0 12px}
+.clr-warn a{color:inherit;text-decoration:underline;cursor:pointer;font-weight:600}
 body.vendor-view .brand-edit{display:none}
 body.vendor-view .logo{pointer-events:none}
 body.vendor-view .logo::after{display:none}
@@ -575,6 +582,7 @@ img.ph-missing{opacity:.3}
   <header class="topbar">
     <button class="btn-icon hamb" onclick="openDrawer()" aria-label="เมนู"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     <h1 id="pageTitle">ภาพรวม</h1>
+    <button class="btn-icon hide" id="viewSwBtn" onclick="openViewPicker()" title="สลับส่วน: ระบบห้องพัก / ผู้ขายระบบ" aria-label="สลับส่วน"><svg class="i" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/></svg></button>
     <button class="btn-icon bell hide" id="bellBtn" onclick="openNotifs()" title="แจ้งเตือน" aria-label="แจ้งเตือน"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="bell-cnt hide" id="bellCnt"></span></button>
     <button class="btn-icon" onclick="reload()" title="โหลดข้อมูลใหม่" aria-label="โหลดข้อมูลใหม่"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3.9L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.9 3.9L20 15"/><path d="M20 20v-5h-5"/></svg></button>
   </header>
@@ -1089,6 +1097,17 @@ let Supa = (() => {
     return path;
   }
   async function remove(p){ if(own(p)) { try { await client().storage.from('files').remove([p]); } catch(e){} } }
+  // ลบไฟล์ทั้งโฟลเดอร์ (ใช้ตอนล้างข้อมูล) ครั้งละ 100 ไฟล์
+  async function wipeDir(dir){
+    for(let i = 0; i < 100; i++){
+      const {data, error} = await client().storage.from('files').list(dir, {limit:100});
+      if(error || !data || !data.length) break;
+      const ps = data.filter(f => f.id).map(f => dir + '/' + f.name); if(!ps.length) break;
+      const r = await client().storage.from('files').remove(ps); if(r.error) break;
+    }
+  }
+  // ล้างข้อมูล: รหัสผ่านตรวจที่ฐานข้อมูล (BAD_PASSWORD)
+  const rpcErr = r => { if(r.error){ const m = r.error.message || ''; const k = (m.match(/BAD_PASSWORD|NOPERM|NOTHING|BAD_SCOPE/) || [])[0]; if(k){ const e = new Error(k); e.code = k; throw e; } } return chk(r); };
   function readBlob(b){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); }); }
   async function download(p){
     if(!own(p)) return '';
@@ -1263,7 +1282,21 @@ let Supa = (() => {
       return chk(await client().from('support_tickets').insert({topic:o.topic, subject:o.subject, detail:o.detail || ''}).select().single());
     },
     async closeTicket(id){ await need(); return chk(await client().from('support_tickets').update({status:'closed'}).eq('id', id).select().single()); },
+    // ล้างข้อมูลที่พักของตัวเอง ('items' | 'all') แล้วลบรูปในโฟลเดอร์ meter
+    async clearMyData(pass, scope){
+      await need();
+      const r = rpcErr(await client().rpc('clear_my_data', {p_password:pass, p_scope:scope}));
+      await wipeDir(uid + '/meter');
+      return r;
+    },
     // @admin-begin (ตัดออกจากชุดขายระบบส่วนตัว)
+    async adminClear(pass, what, slips){
+      await need();
+      const r = rpcErr(await client().rpc('admin_clear_data', {p_password:pass, p_what:what}));
+      const ps = (slips || []).filter(Boolean);
+      for(let i = 0; i < ps.length; i += 100){ try { await client().storage.from('files').remove(ps.slice(i, i + 100)); } catch(e){} }
+      return r;
+    },
     async tickets(){ await need(); return chk(await client().from('support_tickets').select('*').order('created_at', {ascending:false}).limit(300)) || []; },
     async replyTicket(id, reply, status){ await need(); return chk(await client().from('support_tickets').update({reply, status}).eq('id', id).select().single()); },
     // ---------- ผู้ขายระบบ: ใบแจ้งหนี้ · ประกาศ · ราคา ----------
@@ -1411,7 +1444,7 @@ function renderNav(){
     support: SUP.tickets.filter(t => t.status === 'answered').length + SUP.invoices.filter(x => x.status === 'open' && !x.slip_path).length, admin: SUP.adminOpen};
   const badge = id => CNT[id] ? `<span class="cnt">${CNT[id]}</span>` : '';
   // ปุ่มสลับส่วน (เฉพาะแอดมินร้าน)
-  const sw = isAdmin() ?`<a class="pwa-install view-sw" onclick="switchView()">${ic(vendorView() ? 'home' : 'shop')}<span>${vendorView() ? 'ไปหน้าระบบห้องพัก' : 'ไปหน้าผู้ขายระบบ'}</span>${!vendorView() && SUP.adminOpen ? `<span class="cnt">${SUP.adminOpen}</span>` : ''}</a>` : '';
+  const sw = isAdmin() ?`<a class="view-sw" onclick="switchView()">${ic(vendorView() ? 'home' : 'shop')}<span>${vendorView() ? 'ไปหน้าระบบห้องพัก' : 'ไปหน้าผู้ขายระบบ'}</span>${!vendorView() && SUP.adminOpen ? `<span class="cnt">${SUP.adminOpen}</span>` : ''}</a>` : '';
   if(vendorView() && typeof VD_TABS !== 'undefined'){
     const vc = {invoices: AD.loaded ? vdSlipWait().length : 0, tickets: SUP.adminOpen || 0};
     const vb = k => vc[k] ? `<span class="cnt">${vc[k]}</span>` : '';
@@ -1510,6 +1543,7 @@ async function removeLogo(){
 function applyBrand(){
   const vv = vendorView(), name = vv ? 'ผู้ขายระบบ' : (S().systemName || 'ระบบจัดการห้องพัก');
   document.body.classList.toggle('vendor-view', vv);
+  if($('#viewSwBtn')) $('#viewSwBtn').classList.toggle('hide', !isAdmin());
   $('#brandLogo').innerHTML = vv ? ic('shop') : logoHTML(LOGO_ON ? S().logoImage : '');
   $('#brandLogo').title = canEditLogo() ? 'เปลี่ยนรูปโปรไฟล์ที่พัก' : '';
   document.body.classList.toggle('can-logo', canEditLogo());
@@ -2786,8 +2820,43 @@ async function uploadSignFile(input){
 async function removeSign(){ if(!await confirmBox('ลบลายเซ็นผู้ให้เช่า?', {danger:true, yes:'ลบ'})) return; try { await call('RemoveSign'); DB.settings.signImage = ''; toast('ลบลายเซ็นแล้ว'); render(); } catch(e){} }
 async function saveSignMode(v){ try { await saveSettings({signMode:v}); toast('บันทึกแล้ว'); } catch(e){} }
 
+/* ---------- ล้างข้อมูลที่พัก (แพ็กเกจ A · เจ้าของเท่านั้น · ยืนยันด้วยรหัสผ่าน ตรวจที่ฐานข้อมูล) ---------- */
+const CLEAR_ON = () => !ME.staff && ((IS_SUPA && !SELF_HOST) || DEMO_VENDOR);
+const DEMO_PASS = 'demo1234';
+const clrErr = e => e && e.code === 'BAD_PASSWORD' ? 'รหัสผ่านไม่ถูกต้อง' : e && e.code === 'NOPERM' ? 'บัญชีนี้ไม่มีสิทธิ์ล้างข้อมูล' : 'ล้างข้อมูลไม่สำเร็จ: ' + ((e && e.message) || e);
+const clrPassField = () => `<div class="field full"><span>ใส่รหัสผ่านเข้าสู่ระบบเพื่อยืนยัน</span><input type="password" id="clrPass" autocomplete="current-password" placeholder="รหัสผ่านของบัญชีนี้">${DEMO ? `<div class="hint">ตัวอย่าง: ใช้รหัสผ่าน <b>${DEMO_PASS}</b></div>` : ''}</div>`;
+function clearCard(){
+  if(!CLEAR_ON()) return '';
+  return `<div class="card"><h3>${ic('trash')}ล้างข้อมูล</h3>
+    <p class="sm muted" style="margin-top:0">ลบข้อมูลในบัญชีนี้เพื่อเริ่มใหม่ เช่น หลังทดลองกรอกข้อมูล · ต้องใส่รหัสผ่านเพื่อยืนยัน · ลบแล้วกู้คืนไม่ได้</p>
+    <button class="btn btn-danger" onclick="openClearMine()">${ic('trash')}ล้างข้อมูล…</button></div>`;
+}
+function openClearMine(){
+  if(!CLEAR_ON()) return;
+  const c = k => (DB[k] || []).length;
+  openModal({title:'ล้างข้อมูลที่พัก', size:'sm', body:`
+    <label class="clr-opt"><input type="radio" name="clrScope" value="items" checked><span><b>ล้างรายการ</b>
+      <small>บิลและการรับเงิน ${c('bills')} · รายจ่าย ${c('expenses')} · แจ้งซ่อม ${c('repairs')} · การจอง ${c('stays')} รวมรูปที่แนบ<br>เก็บห้องพัก ผู้เช่า และการตั้งค่าไว้</small></span></label>
+    <label class="clr-opt"><input type="radio" name="clrScope" value="all"><span><b>ล้างทั้งหมด เริ่มใหม่</b>
+      <small>ทุกอย่างข้างบน + ผู้เช่า ${c('tenants')} · ห้องพัก ${c('rooms')}<br>ยังเก็บ ตั้งค่าระบบ บัญชีรับเงิน โลโก้ และผู้ดูแลหอไว้</small></span></label>
+    <div class="clr-warn">ข้อมูลที่ลบแล้ว<b>กู้คืนไม่ได้</b> แนะนำ <a onclick="backupJSON()">ดาวน์โหลดสำรอง (JSON)</a> ก่อน</div>
+    ${clrPassField()}`,
+    foot:`<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn btn-danger" id="clrGo" onclick="doClearMine()">${ic('trash')}ล้างข้อมูล</button>`});
+}
+async function doClearMine(){
+  const pass = $('#clrPass').value, scope = (document.querySelector('input[name=clrScope]:checked') || {}).value || 'items';
+  if(!pass) return toast('กรุณาใส่รหัสผ่าน', 'bad');
+  if(!await confirmBox(scope === 'all' ? 'ล้าง<b>ทั้งหมด</b> รวมห้องพักและผู้เช่า? กู้คืนไม่ได้' : 'ล้างบิล การรับเงิน รายจ่าย แจ้งซ่อม และการจองทั้งหมด? กู้คืนไม่ได้', {title:'ยืนยันล้างข้อมูล', danger:true, yes:'ล้างข้อมูล'})) return;
+  $('#clrGo').disabled = true;
+  try {
+    await Supa.clearMyData(pass, scope);
+    closeModal(); toast('ล้างข้อมูลแล้ว');
+    if(DEMO){ ['bills', 'expenses', 'repairs', 'stays'].concat(scope === 'all' ? ['tenants', 'rooms'] : []).forEach(k => DB[k] = []); render(); }
+    else await load(true);
+  } catch(e){ if($('#clrGo')) $('#clrGo').disabled = false; toast(clrErr(e), 'bad'); }
+}
 /* ---------- ตั้งค่าระบบ ---------- */
-VIEWS.settings = () => { if(ME.staff) return staffAccountView(); const s = S(); return `<div class="stack">
+VIEWS.settings =() => { if(ME.staff) return staffAccountView(); const s = S(); return `<div class="stack">
   <div class="card"><h3>${ic('home')}ข้อมูลหอพัก / ระบบ</h3>
     <form id="setForm" class="form-grid" onsubmit="return false">
       ${field('ชื่อระบบ / ชื่อหอพัก <span class="req">*</span>', txtIn('systemName', s.systemName), 'full')}
@@ -2824,6 +2893,7 @@ VIEWS.settings = () => { if(ME.staff) return staffAccountView(); const s = S(); 
       <p class="sm muted" style="margin-top:0">${IS_GAS ? 'ข้อมูลทั้งหมดถูกเก็บใน Google Sheet ของคุณ สามารถดาวน์โหลดสำเนาเป็นไฟล์ JSON ได้' : IS_SUPA ? 'ข้อมูลทั้งหมดถูกเก็บในฐานข้อมูล Supabase ของคุณ สามารถดาวน์โหลดสำเนาเป็นไฟล์ JSON ได้' : 'โหมดทดลอง: ข้อมูลอยู่ในเบราว์เซอร์นี้เท่านั้น'}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="backupJSON()">${ic('download')}ดาวน์โหลดข้อมูล (JSON)</button>${!LIVE?`<button class="btn btn-danger" onclick="resetDemo()">รีเซ็ตข้อมูลทดลอง</button>`:''}</div>
       ${IS_GAS ? '<p class="hint" style="margin-bottom:0">สำรองทั้งไฟล์ได้ที่ Google Sheet เมนู <b>ระบบห้องพัก → สำรองข้อมูลตอนนี้</b> หรือเปิดสำรองอัตโนมัติทุกสัปดาห์</p>' : ''}</div>
+    ${clearCard()}
     ${LIVE ? `<div class="card"><h3>${ic('settings')}เกี่ยวกับระบบ</h3>
       <p class="sm muted" style="margin-top:0">ระบบจัดการห้องพัก รายวัน รายเดือน เวอร์ชัน <b>${APP_VERSION}</b><br>
         รุ่น: <b>${IS_GAS ? 'Google Sheet (ซื้อขาด)' : SELF_HOST ? 'ระบบส่วนตัว GitHub + Supabase' : 'สมาชิกออนไลน์'}</b><br>
@@ -4503,7 +4573,7 @@ function accState(u){
   return {k:'active', label:'ใช้งานอยู่', cls:'b-ok'};
 }
 /* ---------- ผู้ขายระบบ (อิงเมนูผู้ขายระบบของระบบสต็อก): ภาพรวม · ลูกค้า · ใบแจ้งหนี้ · ราคาแพ็กเกจ · ประกาศ · แจ้งปัญหา ---------- */
-const VD_TABS = [['overview', 'ภาพรวม', 'chart'], ['customers', 'ลูกค้า', 'users'], ['invoices', 'ใบแจ้งหนี้', 'receipt'], ['prices', 'ราคาแพ็กเกจ', 'coins'], ['ann', 'ประกาศ', 'alert'], ['tickets', 'แจ้งปัญหา', 'chat']];
+const VD_TABS = [['overview', 'ภาพรวม', 'chart'], ['customers', 'ลูกค้า', 'users'], ['invoices', 'ใบแจ้งหนี้', 'receipt'], ['prices', 'ราคาแพ็กเกจ', 'coins'], ['ann', 'ประกาศ', 'alert'], ['tickets', 'แจ้งปัญหา', 'chat'], ['clear', 'ล้างข้อมูล', 'trash']];
 const FOUNDER_CAP = 10, FOUNDER_END = '2027-01-31';
 const vdCustomers = () => AD.users.filter(u => !u.is_admin);
 const vdSlipWait = () => (AD.invoices || []).filter(x => invState(x) === 'slip');
@@ -4521,7 +4591,7 @@ VIEWS.admin = () => {
     : `<div class="toolbar"><div class="chips">${VD_TABS.map(([k, l, i]) => `<button class="chip ${AD.vtab === k ? 'active' : ''}" onclick="AD.vtab='${k}';render()">${l}${badge[k] ? `<span class="c" style="background:var(--warn);color:#fff">${badge[k]}</span>` : ''}</button>`).join('')}</div>
     <div class="grow"></div><a class="btn btn-sm" href="${esc(sellPageUrl())}" target="_blank" rel="noopener">${ic('ext')}หน้าขายระบบ</a><button class="btn btn-sm" onclick="loadAdmin()">${ic('refresh')}รีเฟรช</button></div>`;
   if(!AD.loaded) return head + `<div class="card" id="adminList">${emptyBox('refresh', 'กำลังโหลดข้อมูลผู้ขาย…')}</div>`;
-  const body = {overview:vdOverview, customers:vdCustomerTab, invoices:vdInvoiceTab, prices:vdPriceTab, ann:vdAnnTab, tickets:vdTicketTab}[AD.vtab] || vdOverview;
+  const body = {overview:vdOverview, customers:vdCustomerTab, invoices:vdInvoiceTab, prices:vdPriceTab, ann:vdAnnTab, tickets:vdTicketTab, clear:vdClearTab}[AD.vtab] || vdOverview;
   return head + body();
 };
 // หน้าขายระบบ (github\sell.html อยู่โฟลเดอร์เดียวกับแอป)
@@ -4597,6 +4667,37 @@ function vdOverview(){
       <div style="display:flex;gap:8px;margin-top:10px"><input id="vdDemo" readonly value="${esc(demoLink)}" style="flex:1"><button class="btn" onclick="copyText($('#vdDemo').value)">${ic('share')}คัดลอกลิงก์ทดลองใช้</button></div>
       <div style="display:flex;gap:8px;margin-top:8px"><input id="vdSell" readonly value="${esc(sellPageUrl())}" style="flex:1"><button class="btn" onclick="copyText($('#vdSell').value)">${ic('share')}คัดลอกลิงก์หน้าขาย</button></div></div>
   </div>`;
+}
+
+// ---------- แท็บล้างข้อมูลฝั่งผู้ขาย (ยืนยันด้วยรหัสผ่านแอดมิน ตรวจที่ฐานข้อมูล) ----------
+function vdClearSets(){
+  return [['invoices', 'ใบแจ้งหนี้ทั้งหมด', (AD.invoices || []).length, 'รวมสลิปที่ลูกค้าแนบมา'],
+    ['sales', 'รายการรับเงิน / ใบเสร็จทั้งหมด', (AD.sales || []).length, 'ยอดรับเงินในภาพรวมจะเริ่มนับใหม่ · ลูกค้าจะไม่เห็นใบเสร็จเก่าในหน้า บริการ & แพ็กเกจ'],
+    ['anns', 'ประกาศทั้งหมด', (AD.anns || []).length, 'แถบประกาศในแอปลูกค้าจะหายไป'],
+    ['tickets', 'เรื่องที่ลูกค้าแจ้งทั้งหมด', (SUP.adminTickets || []).length, 'รวมคำตอบของร้าน']];
+}
+function vdClearTab(){
+  return `<div class="card" style="max-width:720px"><h3>${ic('trash')}ล้างข้อมูลฝั่งผู้ขาย</h3>
+    <p class="sm muted" style="margin-top:0">ใช้ลบข้อมูลทดลองก่อนเริ่มขายจริง เลือกเฉพาะที่ต้องการลบ · <b>ไม่ลบ</b>บัญชีลูกค้าและข้อมูลที่พักของลูกค้า
+      (ลบบัญชีได้ที่แท็บ ลูกค้า · ลูกค้าล้างข้อมูลที่พักเองได้ที่ ตั้งค่าระบบ)</p>
+    ${vdClearSets().map(([k, t, c, d]) => `<label class="clr-opt"><input type="checkbox" name="vclr" value="${k}"${c ? '' : ' disabled'}><span><b>${t}</b> <span class="badge ${c ? 'b-warn' : 'b-muted'}">${c} รายการ</span><small>${d}</small></span></label>`).join('')}
+    <div class="clr-warn">ข้อมูลที่ลบแล้ว<b>กู้คืนไม่ได้</b></div>
+    ${clrPassField()}
+    <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn btn-danger" id="clrGo" onclick="doVendorClear()">${ic('trash')}ล้างข้อมูลที่เลือก</button></div></div>`;
+}
+async function doVendorClear(){
+  const what = [...document.querySelectorAll('input[name=vclr]:checked')].map(x => x.value), pass = $('#clrPass').value;
+  if(!what.length) return toast('เลือกข้อมูลที่จะล้างก่อน', 'bad');
+  if(!pass) return toast('กรุณาใส่รหัสผ่าน', 'bad');
+  const names = vdClearSets().filter(s => what.includes(s[0])).map(s => `${s[1]} (${s[2]})`).join('<br>');
+  if(!await confirmBox(`ล้างข้อมูลต่อไปนี้? กู้คืนไม่ได้<br><br><b>${names}</b>`, {title:'ยืนยันล้างข้อมูล', danger:true, yes:'ล้างข้อมูล'})) return;
+  const slips = [].concat(what.includes('invoices') ? (AD.invoices || []).map(x => x.slip_path) : [], what.includes('sales') ? (AD.sales || []).map(x => x.slip_path) : []).filter(p => p && !/^data:/.test(p));
+  $('#clrGo').disabled = true;
+  try {
+    await Supa.adminClear(pass, what, slips);
+    if(what.includes('anns')){ DB.anns = []; renderAnn(); }
+    toast('ล้างข้อมูลแล้ว'); await loadAdmin();
+  } catch(e){ if($('#clrGo')) $('#clrGo').disabled = false; toast(clrErr(e), 'bad'); }
 }
 
 // ---------- แท็บลูกค้า (รายชื่อเดิม) ----------
@@ -5175,6 +5276,15 @@ function vendorDemoBoot(){
     async delAnn(id){ anns.splice(anns.findIndex(a => a.id === id), 1); return true; },
     async setConfig(){ return true; },
     async slipImage(p){ return p; },
+    async clearMyData(pass){ if(pass !== DEMO_PASS){ const e = new Error('BAD_PASSWORD'); e.code = 'BAD_PASSWORD'; throw e; } return {}; },
+    async adminClear(pass, what){
+      if(pass !== DEMO_PASS){ const e = new Error('BAD_PASSWORD'); e.code = 'BAD_PASSWORD'; throw e; }
+      if(what.includes('invoices')) invoices.length = 0;
+      if(what.includes('sales')) sales.length = 0;
+      if(what.includes('anns')) anns.length = 0;
+      if(what.includes('tickets')) tickets.length = 0;
+      return {};
+    },
     async signOut(){ exitDemo(); }
   };
   DB.account = {is_admin:true, email:'admin@example.com', active:true};
