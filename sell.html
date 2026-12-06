@@ -246,6 +246,7 @@ footer a:hover{color:var(--brand)}
   var B = {monthly:[2990,2490], daily:[3490,2990], both:[3990,3490]};
   var C = {monthly:5990, daily:6990, both:7990};
   var NAME = {monthly:'รายเดือน', daily:'รายวัน', both:'รายวัน + รายเดือน'};
+  var KW = {monthly:'รายเดือน', daily:'รายวัน', both:'รายวัน+รายเดือน'}; // ข้อความส่ง LINE = คีย์เวิร์ดตอบกลับอัตโนมัติ (ไม่เกิน 30 ตัวอักษร)
   var LINE = 'https://line.me/R/oaMessage/@287yhkhu/?';
   var mode = 'both';
   var fmt = function(v){ return Number(v).toLocaleString('th-TH'); };
@@ -258,21 +259,21 @@ footer a:hover{color:var(--brand)}
         '<div class="price">฿' + fmt(p['1']) + ' <small>/ เดือน</small></div>' +
         '<table class="terms">' + row('3', '3 เดือน') + row('6', '6 เดือน') + row('12', '12 เดือน') + '</table>' +
         '<ul><li>สูงสุด 30 ห้อง</li><li>ผู้ดูแลหอพัก 2 คน + แจ้งเตือนบนมือถือ</li><li>อีเมลเตือนก่อนหมดอายุ</li><li>รูปมิเตอร์เก็บ 12 เดือน</li></ul>' +
-        '<a class="btn btn-primary" target="_blank" rel="noopener" href="' + ask('สนใจแพ็กเกจ A (' + NAME[mode] + ')') + '">สั่งซื้อทาง LINE</a></div>' +
+        '<a class="btn btn-primary" target="_blank" rel="noopener" href="' + ask('สนใจ A ' + KW[mode]) + '">สั่งซื้อทาง LINE</a></div>' +
       '<div class="card plan"><div class="k">แพ็กเกจ B</div><h3>ซื้อขาด Google Sheet</h3><p class="d">ระบบอยู่ใน Gmail ของคุณเอง จ่ายครั้งเดียว</p>' +
         '<div class="price"><s>฿' + fmt(b[0]) + '</s>฿' + fmt(b[1]) + '</div><div style="color:var(--muted);font-size:14px;margin-top:4px">ราคาโปร 10 คนแรก · ปกติ ฿' + fmt(b[0]) + '</div>' +
         '<ul><li>สูงสุด 50 ห้อง</li><li>ข้อมูลเก็บใน Google Sheet ของคุณ</li><li>ไม่มีค่ารายเดือน</li><li>แก้บั๊กฟรี 3 เดือน + คู่มือติดตั้ง</li></ul>' +
-        '<a class="btn" target="_blank" rel="noopener" href="' + ask('สนใจแพ็กเกจ B ซื้อขาด (' + NAME[mode] + ')') + '">สอบถาม / สั่งซื้อ</a></div>' +
+        '<a class="btn" target="_blank" rel="noopener" href="' + ask('สนใจ B ' + KW[mode]) + '">สอบถาม / สั่งซื้อ</a></div>' +
       '<div class="card plan"><div class="k">แพ็กเกจ C</div><h3>ระบบส่วนตัว</h3><p class="d">เว็บระบบของคุณเอง บน GitHub + Supabase</p>' +
         '<div class="price">฿' + fmt(C[mode]) + '</div><div style="color:var(--muted);font-size:14px;margin-top:4px">จ่ายครั้งเดียว</div>' +
         '<ul><li>สูงสุด 100 ห้อง</li><li>ลิงก์และฐานข้อมูลเป็นของคุณ</li><li>รูปเก็บ 2 ปี</li><li>แก้บั๊กฟรี 3 เดือน + คู่มือติดตั้ง</li></ul>' +
-        '<a class="btn" target="_blank" rel="noopener" href="' + ask('สนใจแพ็กเกจ C ระบบส่วนตัว (' + NAME[mode] + ')') + '">สอบถาม / สั่งซื้อ</a></div>';
+        '<a class="btn" target="_blank" rel="noopener" href="' + ask('สนใจ C ' + KW[mode]) + '">สอบถาม / สั่งซื้อ</a></div>';
     var end = new Date('2027-01-31T23:59:59+07:00') > new Date();
     var promo = document.getElementById('promo');
     promo.style.display = end ? '' : 'none';
     promo.innerHTML = '<div><span class="chip">ผู้ใช้รุ่นแรก · 10 ท่านเท่านั้น</span><h3>ซื้อ 1 เดือน แถม 2 เดือน</h3>' +
       '<p>แพ็กเกจ A จ่าย ฿' + fmt(p['1']) + ' ใช้ได้ 3 เดือน · ร้านตั้งค่าห้องและผู้เช่าให้ฟรี · ต่ออายุลด 20% ทุกครั้ง (ต่อก่อนหมดอายุ) · หมดเขต 31 ม.ค. 2570 หรือครบ 10 ท่าน · 1 สิทธิ์ต่อที่พัก</p>' +
-      '<a class="btn" style="margin-top:16px" target="_blank" rel="noopener" href="' + ask('สนใจโปรผู้ใช้รุ่นแรก (' + NAME[mode] + ')') + '">รับสิทธิ์ทาง LINE</a></div>' +
+      '<a class="btn" style="margin-top:16px" target="_blank" rel="noopener" href="' + ask('สนใจโปรรุ่นแรก ' + KW[mode]) + '">รับสิทธิ์ทาง LINE</a></div>' +
       '<div class="box">ราคาต่ออายุรุ่นแรก (' + NAME[mode] + ')<br><b>฿' + fmt(f['1']) + '</b> / เดือน<br><span style="opacity:.85;font-size:14px">3 เดือน ฿' + fmt(f['3']) + ' · 6 เดือน ฿' + fmt(f['6']) + ' · 12 เดือน ฿' + fmt(f['12']) + '</span></div>';
     [].forEach.call(document.querySelectorAll('#seg button'), function(x){ x.classList.toggle('on', x.getAttribute('data-m') === mode); });
   }
