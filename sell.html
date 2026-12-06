@@ -62,6 +62,7 @@ p.s{text-align:center;color:var(--muted);margin:0 auto 32px;max-width:720px}
 .seg{display:flex;gap:6px;justify-content:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px;width:max-content;max-width:100%;margin:0 auto 26px;flex-wrap:wrap}
 .seg button{border:0;background:none;font:inherit;font-weight:700;color:var(--muted);padding:9px 18px;border-radius:11px;cursor:pointer}
 .seg button.on{background:var(--brand);color:#fff}
+@media(max-width:560px){.seg{display:grid;grid-template-columns:1fr;width:100%}.seg button{padding:11px 14px}}
 .plan{display:flex;flex-direction:column;position:relative}
 .plan.hot{border:2px solid var(--brand);box-shadow:0 14px 34px rgba(139,106,78,.16)}
 .plan .ribbon{position:absolute;top:-13px;left:24px;background:var(--brand);color:#fff;font-size:13px;font-weight:700;border-radius:999px;padding:3px 12px}
@@ -134,13 +135,13 @@ footer a:hover{color:var(--brand)}
     <div class="grid g3">
       <a class="card mode" href="./?demo=1&amp;mode=monthly">
         <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/></svg></div>
-        <h3>รายเดือน</h3><p>หอพัก อพาร์ทเมนท์ แมนชั่น บ้านเช่า · จดมิเตอร์ ออกบิลทุกเดือน</p><span class="go">ลองแบบรายเดือน →</span></a>
+        <h3>ที่พักรายเดือน</h3><p>หอพัก อพาร์ทเมนท์ แมนชั่น บ้านเช่า · จดมิเตอร์ ออกบิลทุกเดือน</p><span class="go">ลองแบบรายเดือน →</span></a>
       <a class="card mode" href="./?demo=1&amp;mode=daily">
         <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 20V10l7-5 7 5v10"/><path d="M10 20v-5h4v5"/><circle cx="18" cy="5" r="2"/></svg></div>
-        <h3>รายวัน</h3><p>รีสอร์ท โรงแรม โฮมสเตย์ · จองห้อง ปฏิทินห้องว่าง เช็กอิน–เช็กเอาต์</p><span class="go">ลองแบบรายวัน →</span></a>
+        <h3>ที่พักรายวัน</h3><p>รีสอร์ท โรงแรม โฮมสเตย์ · จองห้อง ปฏิทินห้องว่าง เช็กอิน–เช็กเอาต์</p><span class="go">ลองแบบรายวัน →</span></a>
       <a class="card mode" href="./?demo=1&amp;mode=both">
         <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14h3M13 14h3M8 17h3"/></svg></div>
-        <h3>รายวัน + รายเดือน</h3><p>มีทั้งห้องเช่ารายเดือนและห้องพักรายวันในที่เดียวกัน</p><span class="go">ลองแบบทั้งสอง →</span></a>
+        <h3>ที่พักรายวัน + รายเดือน</h3><p>มีทั้งห้องเช่ารายเดือนและห้องพักรายวันในที่เดียวกัน</p><span class="go">ลองแบบทั้งสอง →</span></a>
     </div>
   </section>
 
@@ -153,7 +154,7 @@ footer a:hover{color:var(--brand)}
   <section id="pricing">
     <h2 class="t">แพ็กเกจและราคา</h2>
     <p class="s">ราคาตามรูปแบบที่พักของคุณ · เลือกได้ทั้งแบบรายเดือนออนไลน์ หรือซื้อขาดใช้ตลอด</p>
-    <div class="seg" id="seg"><button data-m="monthly">รายเดือน</button><button data-m="daily">รายวัน</button><button data-m="both" class="on">รายวัน + รายเดือน</button></div>
+    <div class="seg" id="seg"><button data-m="monthly">ที่พักรายเดือน</button><button data-m="daily">ที่พักรายวัน</button><button data-m="both" class="on">ที่พักรายวัน + รายเดือน</button></div>
     <div class="grid g3" id="plans"></div>
     <div class="card promo" id="promo"></div>
   </section>
