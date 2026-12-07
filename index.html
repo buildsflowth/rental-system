@@ -758,7 +758,7 @@ const SELF_HOST = !!(SUPA_CFG && SUPA_CFG.selfHost);      // ระบบส่�
 const OWNER_EMAIL = (SUPA_CFG && SUPA_CFG.ownerEmail) || 'owner@rental.app';   // ระบบส่วนตัว: บัญชีเดียวของเจ้าของหอ เข้าระบบด้วย PIN 6 หลัก (PIN = รหัสผ่านของบัญชีนี้)
 const APP_VERSION = '1.2.0';
 const VENDOR = {name:'Buildsflowth', line:'@287yhkhu', url:'https://line.me/R/ti/p/@287yhkhu'}; // @admin-line
-// @sell: const VENDOR = {name:'Buildsflowth', line:'', url:''};   // B/C ซื้อขาด: ไม่มีช่องทางติดต่อร้าน
+// @sell: const VENDOR = {name:'Buildsflowth', line:'', url:'', hire:'@287yhkhu'};   // B/C ซื้อขาด: ไม่มีปุ่มติดต่อ/แจ้งปัญหา มีแค่ข้อความเล็ก "สนใจทำระบบเพิ่มเติม"
 const DEMO = !IS_GAS && /[?&]demo(=|&|$)/.test(location.search);   // ?demo = ทดลองใช้ (ข้อมูลตัวอย่างในเครื่อง ไม่ต้องล็อกอิน)
 const IS_SUPA = !IS_GAS && !DEMO && !!(SUPA_CFG && SUPA_CFG.url && SUPA_CFG.key);
 const LIVE = IS_GAS || IS_SUPA;                           // ใช้งานจริง (ไม่ใช่โหมดทดลอง)
@@ -2959,7 +2959,7 @@ VIEWS.settings =() => { if(ME.staff) return staffAccountView(); const s = S(); r
         จำนวนห้องสูงสุด: <b>${ROOM_LIMIT} ห้อง</b> (ใช้แล้ว ${DB.rooms.length} ห้อง)<br>
         รูปมิเตอร์: ${PHOTO_KEEP_MONTHS ? 'เก็บย้อนหลัง <b>' + (PHOTO_KEEP_MONTHS >= 24 ? PHOTO_KEEP_MONTHS / 12 + ' ปี' : PHOTO_KEEP_MONTHS + ' เดือน') + '</b> แล้วลบอัตโนมัติ' : 'เก็บใน Google Drive ของคุณ ไม่ลบอัตโนมัติ'}<br>
         รูปบัตรลูกค้ารายวัน: ลบอัตโนมัติหลังออก/ยกเลิก <b>30 วัน</b> (PDPA)<br>
-        พัฒนาโดย ${VENDOR.name}${VENDOR.line ? ' · LINE ' + VENDOR.line : ''}</p>
+        พัฒนาโดย ${VENDOR.name}${VENDOR.line ? ' · LINE ' + VENDOR.line : ''}${VENDOR.hire ? ' · สนใจทำระบบเพิ่มเติม LINE ' + VENDOR.hire : ''}</p>
       ${VENDOR.url ? `<a class="btn" href="${VENDOR.url}" target="_blank" rel="noopener">${ic('phone')}ติดต่อผู้พัฒนา / แจ้งปัญหา</a>` : ''}</div>` : ''}
   </div></div>`; };
 async function saveSystem(){
