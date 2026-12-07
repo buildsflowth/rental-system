@@ -1583,7 +1583,7 @@ function applyBrand(){
   $('#brandName').textContent = name; document.title = name;
   if(IS_GAS){ try { google.script.host.setTitle && google.script.host.setTitle(name); } catch(e){} }
 }
-function go(page){ cur = pageAllowed(page) ? page : homePage(); closeDrawer(); render(); window.scrollTo(0,0); try { if(page !== 'admin') localStorage.setItem('rent_page', page); } catch(e){} }
+function go(page){ cur = pageAllowed(page) ? page : homePage(); closeDrawer(); render(); window.scrollTo(0,0); try { if(page !== 'admin') sessionStorage.setItem('rent_page', page); } catch(e){} }
 function render(){
   if(!pageAllowed(cur)) cur = homePage();
   renderNav();
@@ -3745,7 +3745,7 @@ function setViewAs(v){
   VIEW_AS = v === 'vendor' ? 'vendor' : 'user';
   try { sessionStorage.setItem('rent_view', VIEW_AS); localStorage.setItem('rent_view_last', VIEW_AS); } catch(e){}
   let p = '';
-  if(VIEW_AS === 'user'){ try { p = localStorage.getItem('rent_page') || ''; } catch(e){} }
+  if(VIEW_AS === 'user'){ try { p = sessionStorage.getItem('rent_page') || ''; } catch(e){} }
   cur = VIEW_AS === 'vendor' ? 'admin' : (p && p !== 'admin' && pageAllowed(p) ? p : 'dashboard');
   closeModal(); closeDrawer(); applyBrand(); render(); window.scrollTo(0, 0);
 }
@@ -5659,7 +5659,7 @@ addEyes();
   }
   if(HOSTED){ let seen = false; try { seen = !!localStorage.getItem('rent_intro'); } catch(e){}
     if(!seen) setTimeout(showIntro, 700); }
-  try { const p = localStorage.getItem('rent_page'); if(p && PAGES.some(x => x.id === p)) cur = p; } catch(e){}
+  try { localStorage.removeItem('rent_page'); const p = sessionStorage.getItem('rent_page'); if(p && PAGES.some(x => x.id === p)) cur = p; } catch(e){} // ปัดแอปออกแล้วเปิดใหม่ = หน้าแรก, รีเฟรช = หน้าเดิม
   load();
 })();
 </script>
