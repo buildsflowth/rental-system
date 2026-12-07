@@ -757,7 +757,8 @@ const SUPA_CFG = window.SUPABASE_CONFIG || null;          // มีไฟล์ 
 const SELF_HOST = !!(SUPA_CFG && SUPA_CFG.selfHost);      // ระบบส่วนตัวบน GitHub + Supabase ของลูกค้าเอง (ไม่มีหน้าแอดมิน/วันหมดอายุ)
 const OWNER_EMAIL = (SUPA_CFG && SUPA_CFG.ownerEmail) || 'owner@rental.app';   // ระบบส่วนตัว: บัญชีเดียวของเจ้าของหอ เข้าระบบด้วย PIN 6 หลัก (PIN = รหัสผ่านของบัญชีนี้)
 const APP_VERSION = '1.2.0';
-const VENDOR = {name:'Buildsflowth', line:'@287yhkhu', url:'https://line.me/R/ti/p/@287yhkhu'};
+const VENDOR = {name:'Buildsflowth', line:'@287yhkhu', url:'https://line.me/R/ti/p/@287yhkhu'}; // @admin-line
+// @sell: const VENDOR = {name:'Buildsflowth', line:'', url:''};   // B/C ซื้อขาด: ไม่มีช่องทางติดต่อร้าน
 const DEMO = !IS_GAS && /[?&]demo(=|&|$)/.test(location.search);   // ?demo = ทดลองใช้ (ข้อมูลตัวอย่างในเครื่อง ไม่ต้องล็อกอิน)
 const IS_SUPA = !IS_GAS && !DEMO && !!(SUPA_CFG && SUPA_CFG.url && SUPA_CFG.key);
 const LIVE = IS_GAS || IS_SUPA;                           // ใช้งานจริง (ไม่ใช่โหมดทดลอง)
@@ -1027,7 +1028,7 @@ let Supa = (() => {
         DB = {settings:{}, rooms:[], tenants:[], bills:[], expenses:[], repairs:[], stays:[]};
         ME = {staff:false, uid:'', ownerId:'', name:'', canExp:true, canRep:true, canDisc:true}; STAFF = []; applyRole(); NT.reset();
         Object.assign(AD, {users:[], me:'', config:{}, q:'', tab:'all', loaded:false, vtab:'overview', invoices:[], anns:[], sales:[]}); // @admin-line
-        Object.assign(SUP, {loaded:false, sales:[], tickets:[], invoices:[], adminTickets:[], adminOpen:0});
+        Object.assign(SUP, {loaded:false, sales:[], tickets:[], invoices:[], adminTickets:[], adminOpen:0}); // @admin-line
         VIEW_AS = ''; try { sessionStorage.removeItem('rent_view'); } catch(e){} // @admin-line
         syncAccountUI(); $('#view').innerHTML = ''; showLock();
       }
@@ -1046,7 +1047,7 @@ let Supa = (() => {
       if(/bills_month_uniq/.test(m)){ const e = new Error('DUP_BILL'); e.code = 'DUP_BILL'; throw e; }
       if(/bills_movein_uniq/.test(m)){ const e = new Error('DUP_MOVEIN'); e.code = 'DUP_MOVEIN'; throw e; }
       if(/stays_no_overlap/.test(m)){ const e = new Error('DUP_STAY'); e.code = 'DUP_STAY'; throw e; }
-      if(/TOO_MANY_OPEN/.test(m)) throw new Error('มีเรื่องที่รอร้านตอบอยู่ 5 เรื่องแล้ว รอร้านตอบก่อน หรือทักแชท LINE ได้เลย');
+      if(/TOO_MANY_OPEN/.test(m)) throw new Error('มีเรื่องที่รอร้านตอบอยู่ 5 เรื่องแล้ว รอร้านตอบก่อน หรือทักแชท LINE ได้เลย'); // @admin-line
       if(ME.staff && /row-level security/i.test(m)){ const e = new Error('NOPERM'); e.code = 'NOPERM'; throw e; }
       if(r.error.status === 401 || /JWT|not authenticated|row-level security/i.test(m)) throw new Error('LOCKED');
       throw new Error(m);
@@ -1469,7 +1470,7 @@ const PAGES = [
   {id:'repairs', label:'แจ้งซ่อม', icon:'tool'},
   {id:'payment', label:'ตั้งค่าบัญชีรับเงิน', icon:'wallet', sec:'ตั้งค่า'},
   {id:'settings', label:'ตั้งค่าระบบ', icon:'settings'},
-  {id:'support', label:'บริการ & แพ็กเกจ', icon:'help'}
+  {id:'support', label:'บริการ & แพ็กเกจ', icon:'help'} // @admin-line
 ];
 const BOTTOM = ['dashboard','bills','rooms','tenants'];
 
@@ -1479,8 +1480,8 @@ function renderNav(){
     + DB.rooms.filter(r => tenantOf(r.id) && !billOf(r.id, thisMonth())).length;
   const rep = DB.repairs.filter(r => r.status !== 'done').length;
   // รายวัน: ถึงวันเข้าแล้วยังไม่เช็กอิน + ถึงวันออกแล้วยังไม่เช็กเอาต์ · ห้องรอทำความสะอาด
-  const CNT = {bills:unpaid, repairs:rep, stays: hasDaily() ? stayTodos().length : 0, cleaning: hasDaily() ? dirtyRooms().length : 0,
-    support: SUP.tickets.filter(t => t.status === 'answered').length + SUP.invoices.filter(x => x.status === 'open' && !x.slip_path).length, admin: SUP.adminOpen};
+  const CNT = {bills:unpaid, repairs:rep, stays: hasDaily() ? stayTodos().length : 0, cleaning: hasDaily() ? dirtyRooms().length : 0};
+  Object.assign(CNT, {support: SUP.tickets.filter(t => t.status === 'answered').length + SUP.invoices.filter(x => x.status === 'open' && !x.slip_path).length, admin: SUP.adminOpen}); // @admin-line
   const badge = id => CNT[id] ? `<span class="cnt">${CNT[id]}</span>` : '';
   // @sell: const sw = '';
   // @admin-begin ปุ่มสลับส่วน + เมนูโหมดผู้ขาย (เฉพาะแอดมินร้าน)
@@ -2958,8 +2959,8 @@ VIEWS.settings =() => { if(ME.staff) return staffAccountView(); const s = S(); r
         จำนวนห้องสูงสุด: <b>${ROOM_LIMIT} ห้อง</b> (ใช้แล้ว ${DB.rooms.length} ห้อง)<br>
         รูปมิเตอร์: ${PHOTO_KEEP_MONTHS ? 'เก็บย้อนหลัง <b>' + (PHOTO_KEEP_MONTHS >= 24 ? PHOTO_KEEP_MONTHS / 12 + ' ปี' : PHOTO_KEEP_MONTHS + ' เดือน') + '</b> แล้วลบอัตโนมัติ' : 'เก็บใน Google Drive ของคุณ ไม่ลบอัตโนมัติ'}<br>
         รูปบัตรลูกค้ารายวัน: ลบอัตโนมัติหลังออก/ยกเลิก <b>30 วัน</b> (PDPA)<br>
-        พัฒนาโดย ${VENDOR.name} · LINE ${VENDOR.line}</p>
-      <a class="btn" href="${VENDOR.url}" target="_blank" rel="noopener">${ic('phone')}ติดต่อผู้พัฒนา / แจ้งปัญหา</a></div>` : ''}
+        พัฒนาโดย ${VENDOR.name}${VENDOR.line ? ' · LINE ' + VENDOR.line : ''}</p>
+      ${VENDOR.url ? `<a class="btn" href="${VENDOR.url}" target="_blank" rel="noopener">${ic('phone')}ติดต่อผู้พัฒนา / แจ้งปัญหา</a>` : ''}</div>` : ''}
   </div></div>`; };
 async function saveSystem(){
   const o = Object.assign(formObj($('#setForm')), formObj($('#rateForm')));
@@ -3774,8 +3775,8 @@ function pageAllowed(id){
   if(id === 'admin' && isAdmin() && VIEW_AS !== 'vendor') return false; // @admin-line
   if(DAILY_PAGES.includes(id) && !(DAILY_ON && (BIZ === 'daily' || hasDaily()))) return false;
   if(MONTHLY_PAGES.includes(id) && !MONTHLY_ON()) return false;
-  // บริการ & แพ็กเกจ: เฉพาะเจ้าของที่พัก (แอดมินร้านใช้หน้าจัดการลูกค้าแทน)
-  if(id === 'support') return !ME.staff && !(DB.account && DB.account.is_admin);
+  // บริการ & แพ็กเกจ: เฉพาะเจ้าของที่พัก A (แอดมินร้านใช้หน้าจัดการลูกค้าแทน) · B/C ซื้อขาดไม่มีหน้านี้ (ตัดโค้ดออกตอน build) // @admin-line
+  if(id === 'support') return !ME.staff && !(DB.account && DB.account.is_admin); // @admin-line
   if(!ME.staff) return true;
   if(OWNER_PAGES.includes(id) || id === 'admin') return false;
   if(id === 'reports') return ME.canRep;
@@ -4411,16 +4412,15 @@ function saleReceiptHTML(x, s = S()){
 }
 // @admin-end
 
+// @admin-begin (บริการ & แพ็กเกจ: เฉพาะ A · B/C ซื้อขาดไม่มีหน้านี้ ลูกค้าทักแชท LINE ร้านเอง)
 /* ---------- บริการ & แพ็กเกจ (หน้าของลูกค้า: แพ็กเกจที่ใช้ · ต่ออายุ · ใบเสร็จ · แจ้งปัญหาถึงร้าน) ---------- */
-// A สมาชิกออนไลน์: ใบเสร็จ + เรื่องที่แจ้งเก็บในฐานข้อมูลร้าน · B/C ซื้อขาด: ไม่มีวันหมดอายุ แจ้งปัญหาผ่าน LINE
+// A สมาชิกออนไลน์: ใบเสร็จ + เรื่องที่แจ้งเก็บในฐานข้อมูลร้าน
 const SUP = {loaded:false, sales:[], tickets:[], invoices:[], adminTickets:[], adminOpen:0};
 const TICKET_TOPICS = ['แจ้งปัญหาการใช้งาน', 'สอบถามการใช้งาน', 'ขอเพิ่มฟีเจอร์', 'ต่ออายุ / ชำระเงิน', 'อื่น ๆ'];
-const TICKET_ST = {open:['รอร้านตอบ', 'b-warn'], answered:['ร้านตอบแล้ว', 'b-ok'], closed:['ปิดเรื่องแล้ว', 'b-muted']}; // @admin-line
+const TICKET_ST = {open:['รอร้านตอบ', 'b-warn'], answered:['ร้านตอบแล้ว', 'b-ok'], closed:['ปิดเรื่องแล้ว', 'b-muted']};
 const PKG = () => IS_GAS ? {k:'B', name:'B ซื้อขาด Google Sheet'} : SELF_HOST ? {k:'C', name:'C ระบบส่วนตัว'} : {k:'A', name:'A สมาชิกออนไลน์'};
-const RENEW_PLANS = [['1', '1 เดือน'], ['3', '3 เดือน'], ['6', '6 เดือน'], ['12', '1 ปี']]; // @admin-line
-// ลิงก์เปิดแชท LINE ร้านพร้อมพิมพ์ข้อความไว้ให้ (ลูกค้ากดส่งเอง)
-const lineMsgUrl = text => 'https://line.me/R/oaMessage/' + encodeURIComponent(VENDOR.line) + '/?' + encodeURIComponent(text);
-// @admin-begin (แพ็กเกจ A: ข้อมูลจากฐานข้อมูลร้าน · อัปเดตเบื้องหลัง · ต่ออายุเอง)
+const RENEW_PLANS = [['1', '1 เดือน'], ['3', '3 เดือน'], ['6', '6 เดือน'], ['12', '1 ปี']];
+// (แพ็กเกจ A: ข้อมูลจากฐานข้อมูลร้าน · อัปเดตเบื้องหลัง · ต่ออายุเอง)
 function supAccount(){
   if(!DEMO) return DB.account || null;
   return {plan:'โปรรุ่นแรก ซื้อ 1 แถม 2 (3 เดือน)', expires_at:addDays2(todayStr(), 52), biz_mode:BIZ, note:'รุ่นแรก', email:'demo@example.com', display_name:S().systemName || 'ที่พักตัวอย่าง', active:true};
@@ -4541,12 +4541,8 @@ function renderLockRenew(){
       <div class="list" style="text-align:left;margin-top:6px">${RENEW_PLANS.map(([p, l]) => { const c = priceCell(p, supAccount() || {});
         return `<div class="row"><div class="main"><div class="t">${l}</div></div><div class="amt">${baht(c.v)}</div><button class="btn btn-sm btn-primary" onclick="openRenewReq('${p}')">ต่ออายุ</button></div>`; }).join('')}</div>`;
 }
-// @admin-end
-// @sell: VIEWS.support = () => supportOwnedView(PKG());
-// @admin-begin
 VIEWS.support = () => {
   const P = PKG();
-  if(P.k !== 'A') return supportOwnedView(P);
   const a = supAccount() || {}, left = a.expires_at ? daysUntil(a.expires_at) : null, founder = isFounder(a);
   const st = left === null ? ['ใช้งานอยู่', 'b-ok'] : left < 0 ? ['หมดอายุ', 'b-bad'] : left <= 7 ? ['ใกล้หมดอายุ', 'b-warn'] : ['ใช้งานอยู่', 'b-ok'];
   const paid = sum(SUP.sales, s => n(s.amount));
@@ -4590,7 +4586,6 @@ VIEWS.support = () => {
     </div></div>`;
 };
 AFTER.support = () => { if(PKG().k !== 'A') return; if(!SUP.loaded) loadSupport(); else bgRefresh(); };
-// @admin-end
 function ticketFormCard(hint){
   return `<div class="card"><h3>${ic('chat')}แจ้งปัญหา / สอบถาม</h3>
     <p class="sm muted" style="margin-top:0">${hint}</p>
@@ -4603,7 +4598,6 @@ function ticketFormCard(hint){
       <a class="btn" href="${VENDOR.url}" target="_blank" rel="noopener">${ic('phone')}ทักแชท LINE</a>
       <button class="btn btn-primary" id="tkSend" onclick="sendTicket()">${ic('check')}ส่งถึงร้าน</button></div></div>`;
 }
-// @admin-begin
 function ticketItem(t){
   const s = TICKET_ST[t.status] || TICKET_ST.open;
   return `<div style="border:1px solid var(--line);border-radius:var(--r-sm);padding:12px 14px">
@@ -4612,16 +4606,10 @@ function ticketItem(t){
     ${t.reply ? `<div style="margin-top:10px;background:var(--ok-bg);border-radius:var(--r-sm);padding:10px 12px"><div class="sm" style="font-weight:600;color:var(--ok)">ร้านตอบ${t.replied_at ? ' · ' + dateTH(String(t.replied_at).slice(0, 10)) : ''}</div><div class="sm" style="white-space:pre-wrap">${esc(t.reply)}</div></div>` : ''}
     ${t.status === 'answered' ? `<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn btn-sm" onclick="closeMyTicket('${esc(t.id)}')">${ic('check')}เรียบร้อยแล้ว ปิดเรื่อง</button></div>` : ''}</div>`;
 }
-// @admin-end
 async function sendTicket(){
   const o = formObj($('#tkForm'));
   if(!o.subject) return toast('กรุณาใส่เรื่องที่ต้องการแจ้ง', 'bad');
-  if(PKG().k !== 'A'){   // ซื้อขาด: ไม่มีฐานข้อมูลร้าน ส่งผ่านแชท LINE
-    window.open(lineMsgUrl(`[${o.topic}] ${o.subject}\n${o.detail}\n(${PKG().name} · ${S().systemName || ''} · v${APP_VERSION})`), '_blank', 'noopener');
-    return;
-  }
-  // @sell: }
-  // @admin-begin (A: ส่งเรื่องลงฐานข้อมูลร้าน)
+  // ส่งเรื่องลงฐานข้อมูลร้าน
   const btn = $('#tkSend'); btn.disabled = true;
   try {
     let t;
@@ -4649,27 +4637,6 @@ function openMyReceipt(id){
       <button class="btn btn-primary" id="imgBtn" onclick="invoiceImage('', '${esc(x.receipt_no)}', &quot;openMyReceipt('${esc(id)}')&quot;)">${ic('share')}บันทึกรูป</button>`});
 }
 // @admin-end
-// B ซื้อขาด / C ระบบส่วนตัว: ไม่มีวันหมดอายุ · บริการหลังการขาย + แจ้งปัญหาผ่าน LINE
-function supportOwnedView(P){
-  const where = P.k === 'B' ? 'Google Sheet ใน Google Drive ของคุณ' : 'GitHub + Supabase ของคุณ';
-  return `<div class="stack">
-    <div class="grid g4">
-      ${statCard('card', 'แพ็กเกจ', P.name, BIZ_LABEL[BIZ])}
-      ${statCard('check', 'สถานะ', '<span class="badge b-ok" style="font-size:15px">ซื้อขาด</span>', 'ใช้งานได้ตลอด ไม่มีรายเดือน')}
-      ${statCard('door', 'จำนวนห้อง', `${DB.rooms.length} / ${ROOM_LIMIT}`, 'ห้องสูงสุดของแพ็กเกจ')}
-      ${statCard('settings', 'เวอร์ชัน', APP_VERSION, 'ระบบจัดการห้องพัก')}
-    </div>
-    <div class="grid g2" style="align-items:start">
-      <div class="card"><h3>${ic('check')}บริการหลังการขาย</h3>
-        <div class="list">${[
-          ['tool', 'แก้บั๊กฟรี 3 เดือน', 'นับจากวันติดตั้ง'],
-          ['refresh', 'เวอร์ชันใหม่', 'ทักร้านเพื่อขอไฟล์อัปเดต (ข้อมูลเดิมไม่หาย)'],
-          ['lock', 'ข้อมูลเป็นของคุณ', 'เก็บใน ' + where + ' ร้านเข้าไม่ถึง'],
-          ['chat', 'สอบถามการใช้งาน', 'ทักแชท LINE ' + VENDOR.line]].map(([i, t, s]) =>
-          `<div class="row"><div class="avatar">${ic(i)}</div><div class="main"><div class="t">${t}</div><div class="s">${esc(s)}</div></div></div>`).join('')}</div></div>
-      ${ticketFormCard('กด "ส่งถึงร้าน" ระบบจะเปิดแชท LINE ร้านพร้อมข้อความ แล้วกดส่งในแชท')}
-    </div></div>`;
-}
 
 // @admin-begin (ตั้งค่าของร้าน + ประกาศ + ใบแจ้งหนี้ + หน้าผู้ขายระบบ: ตัดออกจากชุดขาย B/C)
 /* ---------- ตั้งค่าที่ผู้ขายแก้เองได้ (ราคาแพ็กเกจ · ช่องทางรับเงินบนใบแจ้งหนี้) + ประกาศ + ใบแจ้งหนี้ค่าบริการ ---------- */
