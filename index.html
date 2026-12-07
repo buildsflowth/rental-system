@@ -68,6 +68,7 @@ body.can-logo .logo:hover::after{opacity:1}
 .brand-edit{border:0;background:none;color:var(--muted);font-size:12px;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
 .brand-edit svg.i{width:13px;height:13px}
 .brand-edit:hover{color:var(--brown)}
+/* @admin-begin (ล้างข้อมูล + ส่วนผู้ขาย: เฉพาะแพ็กเกจ A, build-sell ตัดออกจากชุด B/C) */
 .clr-opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
 .clr-opt input{margin-top:5px;flex:none;width:18px;height:18px;accent-color:var(--bad)}
 .clr-opt small{display:block;color:var(--muted);font-size:13px;line-height:1.5;margin-top:2px}
@@ -79,6 +80,7 @@ body.vendor-view .brand-edit{display:none}
 body.vendor-view .logo{pointer-events:none}
 body.vendor-view .logo::after{display:none}
 #nav .view-sw{border-top:1px solid var(--line);margin-top:8px;padding-top:12px;border-radius:0 0 12px 12px;color:var(--brown);font-weight:600}
+/* @admin-end */
 .nav{padding:12px;overflow-y:auto;flex:1}
 .nav-sec{font-size:11px;letter-spacing:.06em;color:var(--muted);padding:14px 12px 6px;text-transform:uppercase}
 button.nav-sec{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-radius:10px;font-family:inherit;cursor:pointer;text-align:left}
@@ -104,10 +106,10 @@ main{margin-left:var(--side);min-height:100vh;min-height:calc(100vh / var(--zm, 
 .hamb{display:none}
 #view{padding:26px 32px;max-width:1240px}
 .demo-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 32px 0;max-width:1176px;background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:10px 14px;font-size:13px}
-.demo-banner.ann-info{background:var(--info-bg);color:var(--info)}
-.demo-banner.ann-ok{background:var(--ok-bg);color:var(--ok)}
+.demo-banner.ann-info{background:var(--info-bg);color:var(--info)} /* @admin-line */
+.demo-banner.ann-ok{background:var(--ok-bg);color:var(--ok)} /* @admin-line */
 .demo-banner .x{border:0;background:none;color:inherit;cursor:pointer;padding:2px;opacity:.7}
-/* ผู้ขายระบบ */
+/* @admin-begin ผู้ขายระบบ */
 .v-bars{display:flex;align-items:flex-end;gap:10px;height:150px;padding-top:8px}
 .v-bars .b{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;color:var(--muted);height:100%;justify-content:flex-end}
 .v-bars .b .tr{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;min-height:0}
@@ -124,6 +126,7 @@ main{margin-left:var(--side);min-height:100vh;min-height:calc(100vh / var(--zm, 
 .v-item .hd{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
 .v-item .ft{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
 .v-steps{margin:0;padding-left:20px;font-size:14px;line-height:1.9}
+/* @admin-end */
 .demo-pick{display:grid;gap:10px}
 .demo-opt{display:flex;align-items:center;gap:14px;padding:14px;border:1.5px solid var(--line);border-radius:14px;text-decoration:none;color:inherit;background:var(--white)}
 .demo-opt:hover,.demo-opt.on{border-color:var(--brown);background:var(--warn-bg)}
@@ -608,12 +611,12 @@ applyUI();
   <header class="topbar">
     <button class="btn-icon hamb" onclick="openDrawer()" aria-label="เมนู"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     <h1 id="pageTitle">ภาพรวม</h1>
-    <button class="btn-icon hide" id="viewSwBtn" onclick="openViewPicker()" title="สลับส่วน: ระบบห้องพัก / ผู้ขายระบบ" aria-label="สลับส่วน"><svg class="i" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/></svg></button>
+    <button class="btn-icon hide" id="viewSwBtn" onclick="openViewPicker()" title="สลับส่วน: ระบบห้องพัก / ผู้ขายระบบ" aria-label="สลับส่วน"><svg class="i" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/></svg></button> <!-- @admin-line -->
     <button class="btn-icon bell hide" id="bellBtn" onclick="openNotifs()" title="แจ้งเตือน" aria-label="แจ้งเตือน"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="bell-cnt hide" id="bellCnt"></span></button>
     <button class="btn-icon" onclick="reload()" title="โหลดข้อมูลใหม่" aria-label="โหลดข้อมูลใหม่"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3.9L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.9 3.9L20 15"/><path d="M20 20v-5h-5"/></svg></button>
   </header>
   <div id="demoBanner" class="demo-banner hide"><div style="flex:1;min-width:200px"><b>เวอร์ชันทดลองใช้</b> — ข้อมูลทั้งหมดเป็นตัวอย่าง ลองกดเพิ่ม แก้ไข ออกบิลได้ทุกเมนู (ข้อมูลเก็บในเครื่องของคุณเท่านั้น)</div><button class="btn btn-sm" onclick="resetDemo()">เริ่มข้อมูลตัวอย่างใหม่</button></div>
-  <div id="annBar"></div>
+  <div id="annBar"></div> <!-- @admin-line -->
   <section id="view"></section>
 </main>
 
@@ -1023,9 +1026,9 @@ let Supa = (() => {
         stopLive();
         DB = {settings:{}, rooms:[], tenants:[], bills:[], expenses:[], repairs:[], stays:[]};
         ME = {staff:false, uid:'', ownerId:'', name:'', canExp:true, canRep:true, canDisc:true}; STAFF = []; applyRole(); NT.reset();
-        Object.assign(AD, {users:[], me:'', config:{}, q:'', tab:'all', loaded:false, vtab:'overview', invoices:[], anns:[], sales:[]});
+        Object.assign(AD, {users:[], me:'', config:{}, q:'', tab:'all', loaded:false, vtab:'overview', invoices:[], anns:[], sales:[]}); // @admin-line
         Object.assign(SUP, {loaded:false, sales:[], tickets:[], invoices:[], adminTickets:[], adminOpen:0});
-        VIEW_AS = ''; try { sessionStorage.removeItem('rent_view'); } catch(e){}
+        VIEW_AS = ''; try { sessionStorage.removeItem('rent_view'); } catch(e){} // @admin-line
         syncAccountUI(); $('#view').innerHTML = ''; showLock();
       }
     });
@@ -1242,6 +1245,7 @@ let Supa = (() => {
         logoP = s.logoPath || '';
         return {settings:p, rooms, tenants, bills, expenses, repairs, stays, account:null, contact:''};
       }
+      // @admin-begin (แพ็กเกจ A: บัญชีลูกค้า วันหมดอายุ ประกาศ ราคาของร้าน)
       // ผู้ดูแลหอ: อ่านข้อมูลของตัวเองก่อน เพื่อรู้ว่าทำงานให้หอไหน (เจ้าของหอจะไม่มีแถวนี้)
       const stRes = await client().from('staff').select('*');
       const staffRows = stRes.error ? [] : (stRes.data || []);
@@ -1271,6 +1275,7 @@ let Supa = (() => {
       [p.qrImage, p.signImage, p.logoImage] = await Promise.all([download(s.qrPath), download(s.signPath), download(s.logoPath)]);
       logoP = s.logoPath || '';
       return {settings:p, rooms, tenants, bills, expenses, repairs, stays, account, contact, vendorCfg, anns: ann.error ? [] : (ann.data || [])};
+      // @admin-end
     },
     // เปิดแอปกลับมา: ถ้าอีกเครื่องเปลี่ยนรูปที่พักไปแล้ว ให้โหลดรูปใหม่ (คืน null ถ้าไม่เปลี่ยน)
     async logoSync(){
@@ -1279,6 +1284,7 @@ let Supa = (() => {
       if(p === logoP) return null;
       const img = await download(p); logoP = p; return {img};
     },
+    // @admin-begin (บริการ & แพ็กเกจ แบบ A + ล้างข้อมูล: ใช้ฐานข้อมูลของร้าน ตัดออกจากชุด B/C)
     // ---------- บริการ & แพ็กเกจ (ใบเสร็จของตัวเอง + เรื่องที่แจ้งร้าน) ----------
     async myService(){
       await need();
@@ -1322,7 +1328,7 @@ let Supa = (() => {
       await wipeDir(uid + '/meter');
       return r;
     },
-    // @admin-begin (ตัดออกจากชุดขายระบบส่วนตัว)
+    // (ส่วนผู้ขาย ตัดออกจากชุดขาย B/C)
     async adminClear(pass, what, slips){
       await need();
       const r = rpcErr(await client().rpc('admin_clear_data', {p_password:pass, p_what:what}));
@@ -1476,7 +1482,8 @@ function renderNav(){
   const CNT = {bills:unpaid, repairs:rep, stays: hasDaily() ? stayTodos().length : 0, cleaning: hasDaily() ? dirtyRooms().length : 0,
     support: SUP.tickets.filter(t => t.status === 'answered').length + SUP.invoices.filter(x => x.status === 'open' && !x.slip_path).length, admin: SUP.adminOpen};
   const badge = id => CNT[id] ? `<span class="cnt">${CNT[id]}</span>` : '';
-  // ปุ่มสลับส่วน (เฉพาะแอดมินร้าน)
+  // @sell: const sw = '';
+  // @admin-begin ปุ่มสลับส่วน + เมนูโหมดผู้ขาย (เฉพาะแอดมินร้าน)
   const sw = isAdmin() ?`<a class="view-sw" onclick="switchView()">${ic(vendorView() ? 'home' : 'shop')}<span>${vendorView() ? 'ไปหน้าระบบห้องพัก' : 'ไปหน้าผู้ขายระบบ'}</span>${!vendorView() && SUP.adminOpen ? `<span class="cnt">${SUP.adminOpen}</span>` : ''}</a>` : '';
   if(vendorView() && typeof VD_TABS !== 'undefined'){
     const vc = {invoices: AD.loaded ? vdSlipWait().length : 0, tickets: SUP.adminOpen || 0};
@@ -1490,6 +1497,7 @@ function renderNav(){
     $('#sideFoot').innerHTML = 'โหมดผู้ขายระบบ · เชื่อมต่อ Supabase แล้ว';
     return;
   }
+  // @admin-end
   // จัดกลุ่มเมนูตามหัวข้อ (หลัก/รายงาน/ตั้งค่า) กดหัวข้อเพื่อพับ/กาง (จำไว้ในเครื่อง)
   const groups = [];
   PAGES.forEach(p => { if(p.sec || !groups.length) groups.push({sec: p.sec || '', items: []}); if(pageAllowed(p.id)) groups[groups.length-1].items.push(p); });
@@ -1512,7 +1520,7 @@ function renderNav(){
   $('#sideFoot').innerHTML = IS_GAS ? 'เชื่อมต่อ Google Sheet แล้ว' : IS_SUPA ? 'เชื่อมต่อ Supabase แล้ว' : 'โหมดทดลอง (Local)';
 }
 const chevSvg = () => '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
-function vdGo(k){ AD.vtab = k; cur = 'admin'; closeDrawer(); render(); window.scrollTo(0, 0); }
+function vdGo(k){ AD.vtab = k; cur = 'admin'; closeDrawer(); render(); window.scrollTo(0, 0); } // @admin-line
 // หมวดที่ผู้ใช้กดพับ: จำไว้เฉพาะระหว่างใช้งาน เข้าสู่ระบบใหม่/เปิดแอปใหม่ = กางทุกหมวด
 let NAV_CLOSED = [];
 function navClosed(){ return NAV_CLOSED; }
@@ -1574,9 +1582,12 @@ async function removeLogo(){
   try { await call('RemoveLogo'); DB.settings.logoImage = ''; applyBrand(); toast('ลบรูปแล้ว'); } catch(e){}
 }
 function applyBrand(){
+  // @sell: const vv = false, name = S().systemName || 'ระบบจัดการห้องพัก';
+  // @admin-begin
   const vv = vendorView(), name = vv ? 'ผู้ขายระบบ' : (S().systemName || 'ระบบจัดการห้องพัก');
   document.body.classList.toggle('vendor-view', vv);
   if($('#viewSwBtn')) $('#viewSwBtn').classList.toggle('hide', !isAdmin());
+  // @admin-end
   $('#brandLogo').innerHTML = vv ? ic('shop') : logoHTML(LOGO_ON ? S().logoImage : '');
   $('#brandLogo').title = canEditLogo() ? 'เปลี่ยนรูปโปรไฟล์ที่พัก' : '';
   document.body.classList.toggle('can-logo', canEditLogo());
@@ -1588,7 +1599,8 @@ function render(){
   if(!pageAllowed(cur)) cur = homePage();
   renderNav();
   const p = PAGES.find(x => x.id === cur) || PAGES[0];
-  const vt = vendorView() && typeof VD_TABS !== 'undefined' ? VD_TABS.find(t => t[0] === AD.vtab) : null;
+  const vt = vendorView() && typeof VD_TABS !== 'undefined' ? VD_TABS.find(t => t[0] === AD.vtab) : null; // @admin-line
+  // @sell: const vt = null;
   $('#pageTitle').textContent = vt ? vt[1] : p.label;
   $('#view').innerHTML = VIEWS[p.id]();
   AFTER[p.id] && AFTER[p.id]();
@@ -2861,6 +2873,8 @@ async function uploadSignFile(input){
 async function removeSign(){ if(!await confirmBox('ลบลายเซ็นผู้ให้เช่า?', {danger:true, yes:'ลบ'})) return; try { await call('RemoveSign'); DB.settings.signImage = ''; toast('ลบลายเซ็นแล้ว'); render(); } catch(e){} }
 async function saveSignMode(v){ try { await saveSettings({signMode:v}); toast('บันทึกแล้ว'); } catch(e){} }
 
+// @sell: const clearCard = () => '';
+// @admin-begin
 /* ---------- ล้างข้อมูลที่พัก (แพ็กเกจ A · เจ้าของเท่านั้น · ยืนยันด้วยรหัสผ่าน ตรวจที่ฐานข้อมูล) ---------- */
 const CLEAR_ON = () => !ME.staff && ((IS_SUPA && !SELF_HOST) || DEMO_VENDOR);
 const DEMO_PASS = 'demo1234';
@@ -2896,6 +2910,7 @@ async function doClearMine(){
     else await load(true);
   } catch(e){ if($('#clrGo')) $('#clrGo').disabled = false; toast(clrErr(e), 'bad'); }
 }
+// @admin-end
 /* ---------- ตั้งค่าระบบ ---------- */
 VIEWS.settings =() => { if(ME.staff) return staffAccountView(); const s = S(); return `<div class="stack">
   <div class="card"><h3>${ic('home')}ข้อมูลหอพัก / ระบบ</h3>
@@ -3717,9 +3732,12 @@ async function saveDailySettings(){
 const OWNER_PAGES = ['payment'];
 const DAILY_PAGES = ['calendar','stays','cleaning','guests'];
 const MONTHLY_PAGES = ['bills','tenants','history'];
+let JUST_LOGIN = false;
+// @sell: const homePage = () => 'dashboard';
+// @admin-begin
 // แอดมินร้าน (เจ้าของระบบ) เลือกเข้าได้ 2 ส่วน: 'user' = ระบบห้องพักของตัวเอง · 'vendor' = ผู้ขายระบบ
 // ถามเฉพาะตอนเพิ่งกดเข้าสู่ระบบ · เปิดแอปครั้งต่อไปเข้าส่วนที่ใช้ล่าสุดเลย · สลับได้ตลอดจากเมนูข้าง / ปุ่ม ⇆
-let VIEW_AS = '', JUST_LOGIN = false;
+let VIEW_AS = '';
 const vendorView = () => isAdmin() && VIEW_AS === 'vendor';
 const homePage = () => vendorView() ? 'admin' : 'dashboard';
 function pickViewAs(){
@@ -3750,9 +3768,10 @@ function setViewAs(v){
   closeModal(); closeDrawer(); applyBrand(); render(); window.scrollTo(0, 0);
 }
 function switchView(){ setViewAs(vendorView() ? 'user' : 'vendor'); }
+// @admin-end
 function pageAllowed(id){
-  if(vendorView()) return id === 'admin';
-  if(id === 'admin' && isAdmin() && VIEW_AS !== 'vendor') return false;
+  if(vendorView()) return id === 'admin'; // @admin-line
+  if(id === 'admin' && isAdmin() && VIEW_AS !== 'vendor') return false; // @admin-line
   if(DAILY_PAGES.includes(id) && !(DAILY_ON && (BIZ === 'daily' || hasDaily()))) return false;
   if(MONTHLY_PAGES.includes(id) && !MONTHLY_ON()) return false;
   // บริการ & แพ็กเกจ: เฉพาะเจ้าของที่พัก (แอดมินร้านใช้หน้าจัดการลูกค้าแทน)
@@ -3985,7 +4004,7 @@ async function loadNotifs(){
 }
 function onNotif(x){
   upsertNotif(x); renderBell();
-  if(['ticket', 'renew', 'renewed', 'ann', 'account'].includes(x.kind)) bgRefresh(true);   // ร้านตอบ/ต่ออายุ → ข้อมูลหน้าบริการอัปเดตทันที
+  if(['ticket', 'renew', 'renewed', 'ann', 'account'].includes(x.kind)) bgRefresh(true);   // ร้านตอบ/ต่ออายุ → ข้อมูลหน้าบริการอัปเดตทันที // @admin-line
   if(NT.shown[x.id] === x.cnt) return;   // เคยเด้งแล้ว
   NT.shown[x.id] = x.cnt;
   popNotif(x, true);
@@ -4020,6 +4039,7 @@ function stackNotifs(){
 function followLink(link){
   if(!link) return openNotifs();
   const [k, id] = String(link).split(':');
+  // @admin-begin
   if(k === 'renew'){   // ลูกค้าแนบสลิปต่ออายุ → หน้าผู้ขาย แท็บใบแจ้งหนี้ (สลิปรอตรวจ)
     if(!isAdmin()) return;
     closeModal(); AD.vtab = 'invoices'; AD.itab = 'slip';
@@ -4040,6 +4060,7 @@ function followLink(link){
     return openModal({title:'📢 ' + a.title, size:'sm', body:`<div style="white-space:pre-wrap;line-height:1.7">${esc(a.body || '')}</div>`,
       foot:`<div style="flex:1"></div><button class="btn btn-primary" onclick="closeModal()">ปิด</button>`});
   }
+  // @admin-end
   if(k === 'bill'&& id && DB.bills.find(b => b.id === id)) return openInvoice(id);
   if(k === 'stay' && id && DB.stays.find(s => s.id === id)) return openStay(id);
   const page = {bill:'bills', bills:'bills', pay:'bills', tenant:'tenants', tenants:'tenants', repair:'repairs', repairs:'repairs', reports:'reports', settings:'settings', stay:'stays', stays:'stays', cleaning:'cleaning', support:'support'}[k];
@@ -4273,7 +4294,7 @@ async function logout(){
 }
 
 /* ---------- บัญชีลูกค้า: หมดอายุ / เตือน / หน้าแอดมิน ---------- */
-const isAdmin = () => DEMO_VENDOR || !!(IS_SUPA && !SELF_HOST && !ME.staff && DB.account && DB.account.is_admin);
+const isAdmin = () => DEMO_VENDOR || !!(IS_SUPA && !SELF_HOST && !ME.staff && DB.account && DB.account.is_admin); // @admin-line
 function contactHTML(c){
   if(!c) return '';
   const lines = esc(c).replace(/(0\d{1,2}-?\d{3}-?\d{4})/g, m => `<a href="tel:${m.replace(/-/g,'')}">${m}</a>`);
@@ -4291,8 +4312,9 @@ function showExpired(d){
     : d.reason === 'suspended' ? 'บัญชีถูกระงับการใช้งาน' : d.reason === 'missing' ? 'ไม่พบข้อมูลบัญชี' : 'บัญชีหมดอายุแล้ว';
   const msg = d.reason === 'staff-off' || d.reason === 'house-off' ? 'กรุณาติดต่อเจ้าของหอพัก' : d.reason === 'expired' ? `บัญชี <b>${esc(d.email || a.email)}</b> หมดอายุเมื่อ ${dateTH(a.expires_at)}<br>ข้อมูลของคุณยังอยู่ครบ ต่ออายุแล้วใช้งานต่อได้ทันที`
     : `บัญชี <b>${esc(d.email || a.email || '')}</b> ไม่สามารถใช้งานได้ในขณะนี้`;
-  const selfRenew = d.reason === 'expired' && !ME.staff && ((IS_SUPA && !SELF_HOST) || DEMO);
-  if(selfRenew){ DB.account = a; applyVendorCfg(d.vendorCfg); document.body.classList.add('lock-up'); }
+  const selfRenew = d.reason === 'expired' && !ME.staff && ((IS_SUPA && !SELF_HOST) || DEMO); // @admin-line
+  // @sell: const selfRenew = false;
+  if(selfRenew){ DB.account = a; applyVendorCfg(d.vendorCfg); document.body.classList.add('lock-up'); } // @admin-line
   const card = $('#lock .card');
   card.dataset.mode = 'expired';
   card.innerHTML = `<div class="logo" style="margin:0 auto 10px;background:var(--bad)">${ic('lock')}</div>
@@ -4302,14 +4324,16 @@ function showExpired(d){
     ${d.contact ? `<div class="sm" style="margin-top:14px;font-weight:600">${selfRenew ? 'สอบถาม / ติดต่อร้าน' : 'ติดต่อเพื่อต่ออายุ'}</div>${contactHTML(d.contact)}` : selfRenew ? '' : '<p class="sm muted">กรุณาติดต่อผู้ดูแลระบบ</p>'}
     <div style="display:flex;gap:8px;margin-top:16px"><button class="btn btn-block" onclick="load()">${ic('refresh')}ตรวจสอบอีกครั้ง</button><button class="btn btn-block" onclick="Supa.signOut()">ออกจากระบบ</button></div>`;
   $('#lock').classList.add('show'); $('#splash').classList.add('hide');
-  if(selfRenew) lockRenewInit(d);
+  if(selfRenew) lockRenewInit(d); // @admin-line
 }
 function syncAccountUI(){
+  // @admin-begin
   const i = PAGES.findIndex(p => p.id === 'admin');
   if(isAdmin() && i < 0) PAGES.push({id:'admin', label:'ผู้ขายระบบ', icon:'shop', sec:'สำหรับผู้ขาย'});
   if(!isAdmin() && i > -1){ PAGES.splice(i, 1); if(cur === 'admin') cur = 'dashboard'; }
-  const bn = $('#demoBanner'), a = DB.account;
   renderAnn();
+  // @admin-end
+  const bn = $('#demoBanner'), a = DB.account;
   if(IS_GAS){
     if(!S().hasPin){
       bn.innerHTML = `<div style="flex:1;min-width:200px"><b>ยังไม่ได้ตั้ง PIN</b> — ใครที่มีลิงก์นี้จะเปิดระบบได้ทันที แนะนำให้ตั้ง PIN ก่อนใช้งานจริง</div><button class="btn btn-sm btn-primary" onclick="setPin()">${ic('lock')}ตั้ง PIN</button>`;
@@ -4324,6 +4348,7 @@ function syncAccountUI(){
     bn.classList.remove('hide');
   } else bn.classList.add('hide');
 }
+// @admin-begin (ราคา/โปร/ใบเสร็จของร้าน: แพ็กเกจ A เท่านั้น)
 /* ---------- ราคาแพ็กเกจ A + ใบเสร็จค่าบริการ (ใช้ทั้งหน้าแอดมินและหน้าบริการ & แพ็กเกจของลูกค้า) ---------- */
 // ราคาตั้งต้นตามรูปแบบการเช่า × จำนวนเดือน (แก้ในช่องราคาได้ทุกครั้ง) · ราคาปกติ / ราคารุ่นแรก (ลด 20%)
 const PLAN_PRICE = {
@@ -4384,16 +4409,18 @@ function saleReceiptHTML(x, s = S()){
     <div class="inv-foot">${esc(s.systemName || VENDOR.name)} · LINE ${esc(VENDOR.line)}</div>
   </div>`;
 }
+// @admin-end
 
 /* ---------- บริการ & แพ็กเกจ (หน้าของลูกค้า: แพ็กเกจที่ใช้ · ต่ออายุ · ใบเสร็จ · แจ้งปัญหาถึงร้าน) ---------- */
 // A สมาชิกออนไลน์: ใบเสร็จ + เรื่องที่แจ้งเก็บในฐานข้อมูลร้าน · B/C ซื้อขาด: ไม่มีวันหมดอายุ แจ้งปัญหาผ่าน LINE
 const SUP = {loaded:false, sales:[], tickets:[], invoices:[], adminTickets:[], adminOpen:0};
 const TICKET_TOPICS = ['แจ้งปัญหาการใช้งาน', 'สอบถามการใช้งาน', 'ขอเพิ่มฟีเจอร์', 'ต่ออายุ / ชำระเงิน', 'อื่น ๆ'];
-const TICKET_ST = {open:['รอร้านตอบ', 'b-warn'], answered:['ร้านตอบแล้ว', 'b-ok'], closed:['ปิดเรื่องแล้ว', 'b-muted']};
+const TICKET_ST = {open:['รอร้านตอบ', 'b-warn'], answered:['ร้านตอบแล้ว', 'b-ok'], closed:['ปิดเรื่องแล้ว', 'b-muted']}; // @admin-line
 const PKG = () => IS_GAS ? {k:'B', name:'B ซื้อขาด Google Sheet'} : SELF_HOST ? {k:'C', name:'C ระบบส่วนตัว'} : {k:'A', name:'A สมาชิกออนไลน์'};
-const RENEW_PLANS = [['1', '1 เดือน'], ['3', '3 เดือน'], ['6', '6 เดือน'], ['12', '1 ปี']];
+const RENEW_PLANS = [['1', '1 เดือน'], ['3', '3 เดือน'], ['6', '6 เดือน'], ['12', '1 ปี']]; // @admin-line
 // ลิงก์เปิดแชท LINE ร้านพร้อมพิมพ์ข้อความไว้ให้ (ลูกค้ากดส่งเอง)
 const lineMsgUrl = text => 'https://line.me/R/oaMessage/' + encodeURIComponent(VENDOR.line) + '/?' + encodeURIComponent(text);
+// @admin-begin (แพ็กเกจ A: ข้อมูลจากฐานข้อมูลร้าน · อัปเดตเบื้องหลัง · ต่ออายุเอง)
 function supAccount(){
   if(!DEMO) return DB.account || null;
   return {plan:'โปรรุ่นแรก ซื้อ 1 แถม 2 (3 เดือน)', expires_at:addDays2(todayStr(), 52), biz_mode:BIZ, note:'รุ่นแรก', email:'demo@example.com', display_name:S().systemName || 'ที่พักตัวอย่าง', active:true};
@@ -4514,6 +4541,9 @@ function renderLockRenew(){
       <div class="list" style="text-align:left;margin-top:6px">${RENEW_PLANS.map(([p, l]) => { const c = priceCell(p, supAccount() || {});
         return `<div class="row"><div class="main"><div class="t">${l}</div></div><div class="amt">${baht(c.v)}</div><button class="btn btn-sm btn-primary" onclick="openRenewReq('${p}')">ต่ออายุ</button></div>`; }).join('')}</div>`;
 }
+// @admin-end
+// @sell: VIEWS.support = () => supportOwnedView(PKG());
+// @admin-begin
 VIEWS.support = () => {
   const P = PKG();
   if(P.k !== 'A') return supportOwnedView(P);
@@ -4560,6 +4590,7 @@ VIEWS.support = () => {
     </div></div>`;
 };
 AFTER.support = () => { if(PKG().k !== 'A') return; if(!SUP.loaded) loadSupport(); else bgRefresh(); };
+// @admin-end
 function ticketFormCard(hint){
   return `<div class="card"><h3>${ic('chat')}แจ้งปัญหา / สอบถาม</h3>
     <p class="sm muted" style="margin-top:0">${hint}</p>
@@ -4572,6 +4603,7 @@ function ticketFormCard(hint){
       <a class="btn" href="${VENDOR.url}" target="_blank" rel="noopener">${ic('phone')}ทักแชท LINE</a>
       <button class="btn btn-primary" id="tkSend" onclick="sendTicket()">${ic('check')}ส่งถึงร้าน</button></div></div>`;
 }
+// @admin-begin
 function ticketItem(t){
   const s = TICKET_ST[t.status] || TICKET_ST.open;
   return `<div style="border:1px solid var(--line);border-radius:var(--r-sm);padding:12px 14px">
@@ -4580,6 +4612,7 @@ function ticketItem(t){
     ${t.reply ? `<div style="margin-top:10px;background:var(--ok-bg);border-radius:var(--r-sm);padding:10px 12px"><div class="sm" style="font-weight:600;color:var(--ok)">ร้านตอบ${t.replied_at ? ' · ' + dateTH(String(t.replied_at).slice(0, 10)) : ''}</div><div class="sm" style="white-space:pre-wrap">${esc(t.reply)}</div></div>` : ''}
     ${t.status === 'answered' ? `<div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn btn-sm" onclick="closeMyTicket('${esc(t.id)}')">${ic('check')}เรียบร้อยแล้ว ปิดเรื่อง</button></div>` : ''}</div>`;
 }
+// @admin-end
 async function sendTicket(){
   const o = formObj($('#tkForm'));
   if(!o.subject) return toast('กรุณาใส่เรื่องที่ต้องการแจ้ง', 'bad');
@@ -4587,6 +4620,8 @@ async function sendTicket(){
     window.open(lineMsgUrl(`[${o.topic}] ${o.subject}\n${o.detail}\n(${PKG().name} · ${S().systemName || ''} · v${APP_VERSION})`), '_blank', 'noopener');
     return;
   }
+  // @sell: }
+  // @admin-begin (A: ส่งเรื่องลงฐานข้อมูลร้าน)
   const btn = $('#tkSend'); btn.disabled = true;
   try {
     let t;
@@ -4613,6 +4648,7 @@ function openMyReceipt(id){
       ${HOSTED ? '' : `<button class="btn" onclick="window.print()">${ic('print')}พิมพ์</button>`}
       <button class="btn btn-primary" id="imgBtn" onclick="invoiceImage('', '${esc(x.receipt_no)}', &quot;openMyReceipt('${esc(id)}')&quot;)">${ic('share')}บันทึกรูป</button>`});
 }
+// @admin-end
 // B ซื้อขาด / C ระบบส่วนตัว: ไม่มีวันหมดอายุ · บริการหลังการขาย + แจ้งปัญหาผ่าน LINE
 function supportOwnedView(P){
   const where = P.k === 'B' ? 'Google Sheet ใน Google Drive ของคุณ' : 'GitHub + Supabase ของคุณ';
@@ -4635,6 +4671,7 @@ function supportOwnedView(P){
     </div></div>`;
 }
 
+// @admin-begin (ตั้งค่าของร้าน + ประกาศ + ใบแจ้งหนี้ + หน้าผู้ขายระบบ: ตัดออกจากชุดขาย B/C)
 /* ---------- ตั้งค่าที่ผู้ขายแก้เองได้ (ราคาแพ็กเกจ · ช่องทางรับเงินบนใบแจ้งหนี้) + ประกาศ + ใบแจ้งหนี้ค่าบริการ ---------- */
 // ?demo=1&vendor=1 = ดูตัวอย่างหน้าผู้ขายระบบ (ข้อมูลสมมติในเครื่อง)
 const DEMO_VENDOR = DEMO && !SELF_HOST && /[?&]vendor=1(&|$)/.test(location.search);
@@ -4738,7 +4775,7 @@ async function saveMySlip(id){
     closeModal(); render(); renewSentBox(r);
   } catch(e){ toast(e.message || String(e), 'bad'); $('#isSave').disabled = false; }
 }
-// @admin-begin (หน้าจัดการลูกค้า: ตัดออกจากชุดขายระบบส่วนตัว)
+// (หน้าจัดการลูกค้า)
 const addMonths = (d, m) => { const x = new Date(d + 'T00:00:00'); const day = x.getDate(); x.setMonth(x.getMonth() + m); if(x.getDate() !== day) x.setDate(0); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
 const addDays = (d, n2) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n2); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
 function genPassword(){
@@ -5596,19 +5633,19 @@ async function load(quiet){
     if(d.expired) return showExpired(d);
     $('#lock').classList.remove('show');
     DB = {settings:d.settings||{}, rooms:d.rooms||[], tenants:d.tenants||[], bills:d.bills||[], expenses:d.expenses||[], repairs:d.repairs||[], stays:d.stays||[], account:d.account||null, contact:d.contact||'', anns:d.anns||[]};
-    applyVendorCfg(d.vendorCfg);
-    if(DEMO_VENDOR && typeof vendorDemoBoot === 'function') vendorDemoBoot();
+    applyVendorCfg(d.vendorCfg); // @admin-line
+    if(DEMO_VENDOR && typeof vendorDemoBoot === 'function') vendorDemoBoot(); // @admin-line
     setBiz(DEMO ? (location.search.match(/[?&]mode=(daily|monthly)/) || [])[1]
       : d.account && !d.account.is_admin ? d.account.biz_mode
       : IS_GAS ? DB.settings.bizMode : SELF_HOST ? SUPA_CFG.bizMode : 'both');    LIVE_DIRTY = false;
-    if(!quiet || !isAdmin()) pickViewAs();
+    if(!quiet || !isAdmin()) pickViewAs(); // @admin-line
     if(STAFF_ON) applyRole();
     syncAccountUI();
-    if(vendorView() && !quiet) cur = 'admin';
+    if(vendorView() && !quiet) cur = 'admin'; // @admin-line
     applyBrand(); render();
     if(STAFF_ON){ startLive(); if(!NT.ready) loadNotifs().catch(() => {}); }
-    // บริการ & แพ็กเกจ: โหลดเรื่องที่ร้านตอบกลับ (ลูกค้า) / นับเรื่องที่ลูกค้าแจ้งเข้ามา (แอดมิน) เพื่อขึ้นตัวเลขที่เมนู
-    if(STAFF_ON && !ME.staff){ if(isAdmin()){ if(typeof loadTicketCount === 'function') loadTicketCount(); } else if(!SUP.loaded) loadSupport(); }
+    // บริการ & แพ็กเกจ: โหลดเรื่องที่ร้านตอบกลับ (ลูกค้า) / นับเรื่องที่ลูกค้าแจ้งเข้ามา (แอดมิน) เพื่อขึ้นตัวเลขที่เมนู // @admin-line
+    if(STAFF_ON && !ME.staff){ if(isAdmin()){ if(typeof loadTicketCount === 'function') loadTicketCount(); } else if(!SUP.loaded) loadSupport(); } // @admin-line
   } catch(e){
     $('#view').innerHTML = `<div class="card">${emptyBox('alert', 'โหลดข้อมูลไม่สำเร็จ: ' + esc((e && e.message) || e), `<button class="btn btn-primary" onclick="load()">ลองอีกครั้ง</button>`)}</div>`;
   } finally { busy(false); $('#splash').classList.add('hide'); }
@@ -5654,7 +5691,8 @@ addEyes();
   if(DEMO && SUPA_CFG){
     $('#demoBanner').insertAdjacentHTML('beforeend', `<button class="btn btn-sm" onclick="demoPick()">${ic('refresh')}เปลี่ยนรูปแบบ: ${{monthly:'รายเดือน', daily:'รายวัน', both:'รายวัน+รายเดือน'}[DEMO_MODE || 'both']}</button><button class="btn btn-sm btn-primary" onclick="exitDemo()">${ic('lock')}เข้าสู่ระบบจริง</button>`);
     let seen = false; try { seen = !!localStorage.getItem('rent_intro'); } catch(e){}
-    if(!DEMO_MODE && !DEMO_VENDOR) setTimeout(demoPick, 500);
+    if(!DEMO_MODE && !DEMO_VENDOR) setTimeout(demoPick, 500); // @admin-line
+    // @sell: if(!DEMO_MODE) setTimeout(demoPick, 500);
     else if(!seen && typeof showIntro === 'function') setTimeout(showIntro, 700);
   }
   if(HOSTED){ let seen = false; try { seen = !!localStorage.getItem('rent_intro'); } catch(e){}
