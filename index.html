@@ -762,21 +762,21 @@ const VENDOR = {name:'Buildsflowth', line:'@287yhkhu', url:'https://line.me/R/ti
 const DEMO = !IS_GAS && /[?&]demo(=|&|$)/.test(location.search);   // ?demo = ทดลองใช้ (ข้อมูลตัวอย่างในเครื่อง ไม่ต้องล็อกอิน)
 const IS_SUPA = !IS_GAS && !DEMO && !!(SUPA_CFG && SUPA_CFG.url && SUPA_CFG.key);
 const LIVE = IS_GAS || IS_SUPA;                           // ใช้งานจริง (ไม่ใช่โหมดทดลอง)
-// ผู้ดูแลหอพัก + แจ้งเตือนในแอป: เฉพาะแพ็กเกจ A (สมาชิกออนไลน์)
+// ผู้ดูแลหอพัก + แจ้งเตือนในแอป: เฉพาะแพ็กเกจ A (แบบเช่าใช้)
 const STAFF_ON = IS_SUPA && !SELF_HOST;
-// ห้องพักรายวัน: ทุกแพ็กเกจ (A สมาชิกออนไลน์ · B Google Sheet · C ระบบส่วนตัว) + โหมดทดลอง
+// ห้องพักรายวัน: ทุกแพ็กเกจ (A แบบเช่าใช้ · B Google Sheet · C ระบบส่วนตัว) + โหมดทดลอง
 let DAILY_ON = true;
 // รูปแบบการเช่าที่ผู้ขายกำหนดให้ลูกค้า: both = รายวัน + รายเดือน · daily = รายวันอย่างเดียว · monthly = รายเดือนอย่างเดียว
 // A: แอดมินเลือกในหน้าจัดการลูกค้า · B: ค่า BIZ_MODE ใน Code.gs · C: bizMode ใน config.js · ทดลอง: ?demo=1&mode=daily
 let BIZ = 'both';
 const MONTHLY_ON = () => BIZ !== 'daily';
-const BIZ_LABEL = {both:'รายวัน + รายเดือน', daily:'รายวันอย่างเดียว', monthly:'รายเดือนอย่างเดียว'};
+const BIZ_LABEL = {both:'ห้องพักรายวัน + รายเดือน', daily:'ห้องพักรายวัน', monthly:'ห้องพักรายเดือน'};   // รูปแบบห้องพัก (ไม่ใช่รอบจ่ายเงิน)
 function setBiz(m){ BIZ = m === 'daily' || m === 'monthly' ? m : 'both'; DAILY_ON = BIZ !== 'monthly'; document.body.dataset.biz = BIZ; }
 const MAX_STAFF = 2;
 let ME = {staff:false, uid:'', ownerId:'', name:'', canExp:true, canRep:true, canDisc:true};   // ผู้ใช้ที่เข้าระบบอยู่
 let STAFF = [];                                                                       // ผู้ดูแลทั้งหมดของหอนี้ (ใช้แสดงชื่อ "บันทึกโดย")
 const HOSTED = !!window.DEMO_HOSTED;   // เว็บเดโมออนไลน์: ไม่มีการพิมพ์/ดาวน์โหลดไฟล์
-// จำนวนห้องสูงสุดต่อบัญชี: A สมาชิกออนไลน์ 20 · B Google Sheet 50 · C ระบบส่วนตัว 100 (ฐานข้อมูลก็ล็อกไว้ด้วย)
+// จำนวนห้องสูงสุดต่อบัญชี: A แบบเช่าใช้ 20 · B Google Sheet 50 · C ระบบส่วนตัว 100 (ฐานข้อมูลก็ล็อกไว้ด้วย)
 const ROOM_LIMIT = IS_GAS ? 50 : SELF_HOST ? 100 : 30;
 // เก็บรูปมิเตอร์ย้อนหลัง (เดือน): A 12 เดือน (ลบที่เซิร์ฟเวอร์ทุกวัน) · C 24 เดือน (ลบตอนเปิดระบบ) · B เก็บใน Drive ของลูกค้า ไม่ลบ
 const PHOTO_KEEP_MONTHS = IS_GAS ? 0 : SELF_HOST ? 24 : 12;
@@ -2954,8 +2954,8 @@ VIEWS.settings =() => { if(ME.staff) return staffAccountView(); const s = S(); r
     ${clearCard()}
     ${LIVE ? `<div class="card"><h3>${ic('settings')}เกี่ยวกับระบบ</h3>
       <p class="sm muted" style="margin-top:0">ระบบจัดการห้องพัก รายวัน รายเดือน เวอร์ชัน <b>${APP_VERSION}</b><br>
-        รุ่น: <b>${IS_GAS ? 'Google Sheet (ซื้อขาด)' : SELF_HOST ? 'ระบบส่วนตัว GitHub + Supabase' : 'สมาชิกออนไลน์'}</b><br>
-        รูปแบบการเช่า: <b>${BIZ_LABEL[BIZ]}</b><br>
+        แพ็กเกจ: <b>${IS_GAS ? 'B ซื้อขาด Google Sheet' : SELF_HOST ? 'C ซื้อขาด ระบบส่วนตัว (GitHub + Supabase)' : 'A แบบเช่าใช้'}</b><br>
+        รูปแบบห้องพัก: <b>${BIZ_LABEL[BIZ]}</b><br>
         จำนวนห้องสูงสุด: <b>${ROOM_LIMIT} ห้อง</b> (ใช้แล้ว ${DB.rooms.length} ห้อง)<br>
         รูปมิเตอร์: ${PHOTO_KEEP_MONTHS ? 'เก็บย้อนหลัง <b>' + (PHOTO_KEEP_MONTHS >= 24 ? PHOTO_KEEP_MONTHS / 12 + ' ปี' : PHOTO_KEEP_MONTHS + ' เดือน') + '</b> แล้วลบอัตโนมัติ' : 'เก็บใน Google Drive ของคุณ ไม่ลบอัตโนมัติ'}<br>
         รูปบัตรลูกค้ารายวัน: ลบอัตโนมัติหลังออก/ยกเลิก <b>30 วัน</b> (PDPA)<br>
@@ -4378,7 +4378,7 @@ function planPrice(p, mode, founder){
 }
 function saleReceiptHTML(x, s = S()){
   const exp = x.expires_at ? 'ใช้งานได้ถึง ' + dateTH(x.expires_at) : '';
-  const item = (x.kind === 'renew' ? 'ต่ออายุ' : 'ค่าบริการ') + 'ระบบจัดการห้องพัก (สมาชิกออนไลน์)';
+  const item = (x.kind === 'renew' ? 'ต่ออายุ' : 'ค่าบริการ') + 'ระบบจัดการห้องพัก (แพ็กเกจ A แบบเช่าใช้)';
   return `<div class="invoice" id="invoice">
     <div class="inv-top">
       <div class="inv-org"><div class="inv-logo">${invLogo(s)}</div><div><div class="inv-brand">${esc(s.systemName || VENDOR.name)}</div><div class="inv-sub">${esc(s.address || '')}${s.phone ? '<br>โทร ' + esc(s.phone) : ''}${s.address || s.phone ? '<br>' : ''}LINE ${esc(VENDOR.line)}</div></div></div>
@@ -4414,11 +4414,11 @@ function saleReceiptHTML(x, s = S()){
 
 // @admin-begin (บริการ & แพ็กเกจ: เฉพาะ A · B/C ซื้อขาดไม่มีหน้านี้ ลูกค้าทักแชท LINE ร้านเอง)
 /* ---------- บริการ & แพ็กเกจ (หน้าของลูกค้า: แพ็กเกจที่ใช้ · ต่ออายุ · ใบเสร็จ · แจ้งปัญหาถึงร้าน) ---------- */
-// A สมาชิกออนไลน์: ใบเสร็จ + เรื่องที่แจ้งเก็บในฐานข้อมูลร้าน
+// A แบบเช่าใช้: ใบเสร็จ + เรื่องที่แจ้งเก็บในฐานข้อมูลร้าน
 const SUP = {loaded:false, sales:[], tickets:[], invoices:[], adminTickets:[], adminOpen:0};
 const TICKET_TOPICS = ['แจ้งปัญหาการใช้งาน', 'สอบถามการใช้งาน', 'ขอเพิ่มฟีเจอร์', 'ต่ออายุ / ชำระเงิน', 'อื่น ๆ'];
 const TICKET_ST = {open:['รอร้านตอบ', 'b-warn'], answered:['ร้านตอบแล้ว', 'b-ok'], closed:['ปิดเรื่องแล้ว', 'b-muted']};
-const PKG = () => IS_GAS ? {k:'B', name:'B ซื้อขาด Google Sheet'} : SELF_HOST ? {k:'C', name:'C ระบบส่วนตัว'} : {k:'A', name:'A สมาชิกออนไลน์'};
+const PKG = () => IS_GAS ? {k:'B', name:'B ซื้อขาด Google Sheet'} : SELF_HOST ? {k:'C', name:'C ซื้อขาด ระบบส่วนตัว'} : {k:'A', name:'A แบบเช่าใช้'};
 const RENEW_PLANS = [['1', '1 เดือน'], ['3', '3 เดือน'], ['6', '6 เดือน'], ['12', '1 ปี']];
 // (แพ็กเกจ A: ข้อมูลจากฐานข้อมูลร้าน · อัปเดตเบื้องหลัง · ต่ออายุเอง)
 function supAccount(){
@@ -4556,7 +4556,7 @@ VIEWS.support = () => {
     ${myInvoiceCard()}
     <div class="grid g2" style="align-items:start">
       <div class="card"><h3>${ic('calendar')}ต่ออายุแพ็กเกจ</h3>
-        <p class="sm muted" style="margin-top:0">ราคา${BIZ_LABEL[a.biz_mode || BIZ]}${founder && left !== null && left >= 0 ? ' · <b style="color:var(--ok)">ราคารุ่นแรก ลด 20%</b> (ต่อก่อนหมดอายุ)' : ''} · ต่ออายุแล้ววันหมดอายุนับต่อจากวันเดิม ข้อมูลไม่หาย</p>
+        <p class="sm muted" style="margin-top:0">ราคาสำหรับ${BIZ_LABEL[a.biz_mode || BIZ]}${founder && left !== null && left >= 0 ? ' · <b style="color:var(--ok)">ราคารุ่นแรก ลด 20%</b> (ต่อก่อนหมดอายุ)' : ''} · ต่ออายุแล้ววันหมดอายุนับต่อจากวันเดิม ข้อมูลไม่หาย</p>
         <div class="list">${RENEW_PLANS.map(([p, l]) => { const c = priceCell(p, a);
           return `<div class="row"><div class="main"><div class="t">${l}</div><div class="s">${p === '1' ? 'จ่ายรายเดือน' : 'เฉลี่ย ' + baht(Math.round(c.v / +p)) + ' / เดือน'}</div></div>
             <div class="amt">${c.f && c.full !== c.v ? `<s class="sm muted" style="font-weight:400">${fmt(c.full)}</s> ` : ''}${baht(c.v)}</div>
@@ -4689,7 +4689,7 @@ function vInvoiceHTML(x){
       </table></div>
     </div>
     <table class="inv-tbl"><thead><tr><th>#</th><th>รายการ</th><th>รายละเอียด</th><th class="r">จำนวนเงิน (บาท)</th></tr></thead><tbody>
-      <tr><td>1</td><td>ค่าบริการระบบจัดการห้องพัก (สมาชิกออนไลน์)</td><td class="d">${esc(x.description || '')}</td><td class="r">${fmt(x.amount)}</td></tr>
+      <tr><td>1</td><td>ค่าบริการระบบจัดการห้องพัก (แพ็กเกจ A แบบเช่าใช้)</td><td class="d">${esc(x.description || '')}</td><td class="r">${fmt(x.amount)}</td></tr>
     </tbody></table>
     <div class="inv-total"><span>ยอดที่ต้องชำระ</span><span class="v">${baht(x.amount)}</span></div>
     <div class="inv-words">(${bahtText(x.amount)})</div>
@@ -4795,9 +4795,9 @@ function openPromoForm(id){
       ${field('ได้ใช้งาน (เดือน)', `<input name="months" type="number" min="1" max="24" value="${n(p.months) || 1}">`)}
       ${field('จำกัดจำนวน (ราย)', `<input name="limit" type="number" min="0" value="${n(p.limit)}"><div class="hint">0 = ไม่จำกัด</div>`)}
       <div class="field full"><b>ราคาที่ลูกค้าจ่าย (บาท)</b></div>
-      ${field('รายเดือน', `<input name="pay_monthly" type="number" min="0" value="${n((p.pay || {}).monthly)}">`)}
-      ${field('รายวัน', `<input name="pay_daily" type="number" min="0" value="${n((p.pay || {}).daily)}">`)}
-      ${field('รายวัน + รายเดือน', `<input name="pay_both" type="number" min="0" value="${n((p.pay || {}).both)}">`)}
+      ${field('ห้องพักรายเดือน', `<input name="pay_monthly" type="number" min="0" value="${n((p.pay || {}).monthly)}">`)}
+      ${field('ห้องพักรายวัน', `<input name="pay_daily" type="number" min="0" value="${n((p.pay || {}).daily)}">`)}
+      ${field('ห้องพักรายวัน + รายเดือน', `<input name="pay_both" type="number" min="0" value="${n((p.pay || {}).both)}">`)}
       ${field('หมดเขต', `<input name="until" type="date" value="${esc(p.until || '')}"><div class="hint">เว้นว่าง = ไม่มีวันหมดเขต</div>`)}
       <label class="field full" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="renew" ${p.renew ? 'checked' : ''} style="width:auto"> ต่ออายุใช้ราคารุ่นแรก (ลด 20% ตามแท็บราคาแพ็กเกจ)</label>
       <label class="field full" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="active" ${p.active !== false ? 'checked' : ''} style="width:auto"> เปิดใช้โปรนี้ (ปิด = ไม่แสดงตอนเพิ่มลูกค้า)</label>
@@ -5088,10 +5088,10 @@ async function deleteInvoice(id){
 
 // ---------- แท็บราคาแพ็กเกจ + ช่องทางรับเงิน + ช่องทางติดต่อ ----------
 function vdPriceTab(){
-  const P = [['1', '1 เดือน'], ['3', '3 เดือน'], ['6', '6 เดือน'], ['12', '1 ปี']], M = [['monthly', 'รายเดือน'], ['daily', 'รายวัน'], ['both', 'รายวัน + รายเดือน']];
+  const P = [['1', '1 เดือน'], ['3', '3 เดือน'], ['6', '6 เดือน'], ['12', '1 ปี']], M = [['monthly', 'ห้องพักรายเดือน'], ['daily', 'ห้องพักรายวัน'], ['both', 'ห้องพักรายวัน + รายเดือน']];
   const pi = PAY_INFO;
   return `<div class="stack">
-    <div class="card"><h3>${ic('coins')}ราคาแพ็กเกจ A (สมาชิกออนไลน์)</h3>
+    <div class="card"><h3>${ic('coins')}ราคาแพ็กเกจ A (แบบเช่าใช้)</h3>
       <p class="sm muted" style="margin-top:0">ใช้เป็นราคาตั้งต้นตอนเพิ่มลูกค้า / ต่ออายุ / ออกใบแจ้งหนี้ และแสดงในหน้า บริการ & แพ็กเกจ ของลูกค้า · ราคารุ่นแรก = ราคาต่ออายุของลูกค้ารุ่นแรก</p>
       <form id="prForm" onsubmit="return false" style="overflow-x:auto"><table class="v-price"><thead><tr><th>รูปแบบ</th>${P.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>
         ${M.map(([m, l]) => `<tr><td><b>${l}</b><div class="sm muted">ราคาปกติ</div></td>${P.map(([k]) => `<td><input name="p_${m}_${k}" type="number" min="1" value="${PLAN_PRICE[m][k]}"></td>`).join('')}</tr>
@@ -5292,7 +5292,7 @@ function openCustomerForm(id){
             field('รหัสผ่าน <span class="req">*</span>', `<div style="display:flex;gap:8px"><input name="password" id="cfPw" autocomplete="new-password" value="${genPassword()}" style="flex:1"><button type="button" class="btn" onclick="$('#cfPw').value=genPassword()">สุ่มใหม่</button></div><div class="hint">อย่างน้อย 8 ตัว — ส่งให้ลูกค้าหลังสร้างบัญชี</div>`, 'full')}
       ${field('ชื่อลูกค้า / ชื่อหอพัก', `<input name="displayName" value="${esc(u ? u.display_name : '')}">`)}
       ${field('เบอร์โทร', `<input name="phone" type="tel" value="${esc(u ? u.phone : '')}">`)}
-      ${field('รูปแบบการเช่า', `<select name="bizMode"${u ? '' : ' onchange="cfPlan()"'}>${opts(Object.entries(BIZ_LABEL), (u && u.biz_mode) || 'both')}</select><div class="hint">ลูกค้าเห็นเฉพาะเมนูของแบบที่เลือก (เปลี่ยนภายหลังได้ ข้อมูลไม่หาย)</div>`, 'full')}
+      ${field('รูปแบบห้องพัก', `<select name="bizMode"${u ? '' : ' onchange="cfPlan()"'}>${opts(Object.entries(BIZ_LABEL), (u && u.biz_mode) || 'both')}</select><div class="hint">ลูกค้าเห็นเฉพาะเมนูของแบบที่เลือก (เปลี่ยนภายหลังได้ ข้อมูลไม่หาย)</div>`, 'full')}
       ${u ? '' : field('แพ็กเกจ', `<select name="plan" onchange="cfPlan()">${planList().map(([k,l,st]) => `<option value="${esc(k)}" ${k==='1'?'selected':''}>${esc(l)}${st && st.k !== 'ok' ? ' · ' + st.label : st ? ' · ' + st.label : ''}</option>`).join('')}</select>`) +
         field('ใช้ได้ถึงวันที่', `<input name="expiresAt" id="cfExp" type="date" value="${planDate('1', todayStr())}"><div class="hint">เว้นว่าง = ไม่มีวันหมดอายุ</div>`) +
         `<div class="field full pay-sec"><b>การชำระเงิน</b></div>` + payFields(planPrice('1', 'both'))}
@@ -5622,9 +5622,9 @@ function startDemo(){ location.href = location.pathname + '?demo=1'; }
 // ทดลองใช้: เปิด ?demo=1 เฉย ๆ จะให้เลือกรูปแบบก่อน (รายเดือน / รายวัน / ทั้งสองแบบ) · ลิงก์ตรง ?demo=1&mode=monthly|daily|both
 const DEMO_MODE = DEMO ? ((location.search.match(/[?&]mode=(daily|monthly|both)/) || [])[1] || '') : '';
 function demoPick(){
-  const opt = [['monthly', 'door', 'หอพัก / อพาร์ทเมนท์ (รายเดือน)', 'ออกบิลค่าน้ำ-ไฟ ใบแจ้งหนี้/ใบเสร็จ ผู้เช่า สัญญา เงินประกัน'],
-    ['daily', 'bed', 'รีสอร์ท / โรงแรม (รายวัน)', 'ปฏิทินห้องว่าง จอง เช็กอิน-เช็กเอาต์ มัดจำ ทำความสะอาด'],
-    ['both', 'home', 'รายวัน + รายเดือน', 'ครบทุกเมนู ห้องเดียวสลับรายวัน/รายเดือนได้']];
+  const opt = [['monthly', 'door', 'หอพัก / อพาร์ทเมนท์ (ห้องพักรายเดือน)', 'ออกบิลค่าน้ำ-ไฟ ใบแจ้งหนี้/ใบเสร็จ ผู้เช่า สัญญา เงินประกัน'],
+    ['daily', 'bed', 'รีสอร์ท / โรงแรม (ห้องพักรายวัน)', 'ปฏิทินห้องว่าง จอง เช็กอิน-เช็กเอาต์ มัดจำ ทำความสะอาด'],
+    ['both', 'home', 'ห้องพักรายวัน + รายเดือน', 'ครบทุกเมนู ห้องเดียวสลับรายวัน/รายเดือนได้']];
   openModal({title:'อยากทดลองระบบแบบไหน?', size:'sm',
     body:`<p class="muted sm" style="margin:0 0 12px">เลือกให้ตรงกับที่พักของคุณ เปลี่ยนแบบได้ตลอดจากปุ่มด้านบน</p><div class="demo-pick">${opt.map(([m, i, t, d]) =>
       `<a class="demo-opt${DEMO_MODE === m ? ' on' : ''}" href="${location.pathname}?demo=1&mode=${m}"><span class="demo-ic">${ic(i)}</span><span><b>${t}</b><small>${d}</small></span></a>`).join('')}</div>`});
@@ -5656,7 +5656,7 @@ addEyes();
 (function init(){
   if(!LIVE) $('#demoBanner').classList.remove('hide');
   if(DEMO && SUPA_CFG){
-    $('#demoBanner').insertAdjacentHTML('beforeend', `<button class="btn btn-sm" onclick="demoPick()">${ic('refresh')}เปลี่ยนรูปแบบ: ${{monthly:'รายเดือน', daily:'รายวัน', both:'รายวัน+รายเดือน'}[DEMO_MODE || 'both']}</button><button class="btn btn-sm btn-primary" onclick="exitDemo()">${ic('lock')}เข้าสู่ระบบจริง</button>`);
+    $('#demoBanner').insertAdjacentHTML('beforeend', `<button class="btn btn-sm" onclick="demoPick()">${ic('refresh')}เปลี่ยนรูปแบบห้องพัก: ${{monthly:'ห้องพักรายเดือน', daily:'ห้องพักรายวัน', both:'ห้องพักรายวัน+รายเดือน'}[DEMO_MODE || 'both']}</button><button class="btn btn-sm btn-primary" onclick="exitDemo()">${ic('lock')}เข้าสู่ระบบจริง</button>`);
     let seen = false; try { seen = !!localStorage.getItem('rent_intro'); } catch(e){}
     if(!DEMO_MODE && !DEMO_VENDOR) setTimeout(demoPick, 500); // @admin-line
     // @sell: if(!DEMO_MODE) setTimeout(demoPick, 500);
