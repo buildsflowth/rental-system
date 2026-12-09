@@ -1212,6 +1212,11 @@ let Supa = (() => {
       return {list:l.data || [], seenAt:(s.data && s.data.seen_at) || ''};
     },
     async markSeen(){ const at = new Date().toISOString(); await client().from('notif_seen').upsert({user_id:uid, seen_at:at}); return at; },
+    // ---------- แพ็กเกจ C: อีเมลสรุปรายเดือน + ส่งไฟล์สำรองทุก 7 วัน (ผ่าน Resend ของลูกค้าเอง, ตั้งใน setup.sql) ----------
+    async mailStatus(){ const r = await client().rpc('mail_status'); return r.error ? null : r.data; },
+    async mailSave(o){ return chk(await client().rpc('mail_save', {p_to:o.to, p_key:o.key || null, p_on:!!o.on})); },
+    async mailSend(kind){ return chk(await client().rpc('mail_send_now', {p_kind:kind})); },
+    async mailResult(id){ return chk(await client().rpc('mail_result', {p_id:id})); },
     // ---------- อัปเดตหน้าจอสด ----------
     live(onRow, onNotif){
       stopLive();
@@ -2950,6 +2955,7 @@ VIEWS.settings =() => { if(ME.staff) return staffAccountView(); const s = S(); r
       <p class="sm muted" style="margin-top:0">${IS_GAS ? 'ข้อมูลทั้งหมดถูกเก็บใน Google Sheet ของคุณ สามารถดาวน์โหลดสำเนาเป็นไฟล์ JSON ได้' : IS_SUPA ? 'ข้อมูลทั้งหมดถูกเก็บในฐานข้อมูล Supabase ของคุณ สามารถดาวน์โหลดสำเนาเป็นไฟล์ JSON ได้' : 'โหมดทดลอง: ข้อมูลอยู่ในเบราว์เซอร์นี้เท่านั้น'}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="backupJSON()">${ic('download')}ดาวน์โหลดข้อมูล (JSON)</button>${!LIVE?`<button class="btn btn-danger" onclick="resetDemo()">รีเซ็ตข้อมูลทดลอง</button>`:''}</div>
       ${IS_GAS ? '<p class="hint" style="margin-bottom:0">สำรองทั้งไฟล์ได้ที่ Google Sheet เมนู <b>ระบบห้องพัก → สำรองข้อมูลตอนนี้</b> หรือเปิดสำรองอัตโนมัติทุกสัปดาห์</p>' : ''}</div>
+    ${mailCard()}
     ${uiCard()}
     ${clearCard()}
     ${LIVE ? `<div class="card"><h3>${ic('settings')}เกี่ยวกับระบบ</h3>
@@ -2996,6 +3002,60 @@ function backupJSON(){
   const d = JSON.stringify({exportedAt:new Date().toISOString(), settings:Object.assign({}, DB.settings, {qrImage:undefined, signImage:undefined, logoImage:undefined}), rooms:DB.rooms, tenants:DB.tenants, bills:DB.bills, expenses:DB.expenses, repairs:DB.repairs, stays:DB.stays}, null, 2);
   const url = URL.createObjectURL(new Blob([d], {type:'application/json'})), a = document.createElement('a');
   a.href = url; a.download = 'rental-backup-' + todayStr() + '.json'; document.body.appendChild(a); a.click(); a.remove();
+  try { localStorage.setItem(BACKUP_AT_KEY, new Date().toISOString()); } catch(e){}
+  if(!STAFF_ON) loadLocalNotifs(false);
+}
+/* ---------- อีเมลสรุปรายเดือน (B: Gmail เจ้าของ Sheet · C: Resend ของลูกค้า + ส่งไฟล์สำรองทุก 7 วัน) ---------- */
+const MAIL = {st:null, loaded:false};
+async function mailLoad(){ if(!SELF_HOST || !LIVE) return; try { MAIL.st = await Supa.mailStatus(); } catch(e){ MAIL.st = null; } MAIL.loaded = true; }
+function mailCard(){
+  if(IS_GAS){ const s = S();
+    return `<div class="card"><h3>📧 อีเมลสรุปรายเดือน</h3>
+      <p class="sm muted" style="margin-top:0">${s.mailOn ? 'เปิดอยู่: ส่งสรุปรายรับ รายจ่าย บิลค้าง ' + (DAILY_ON ? 'ห้องพักรายวัน ' : '') + 'งานซ่อม ของเดือนที่แล้ว เข้า <b>' + esc(s.mailTo || 'Gmail ของเจ้าของ Google Sheet') + '</b> ทุกวันที่ 1 เวลา 08:00 น.' : 'ยังไม่เปิด: เปิดแล้วระบบจะส่งสรุปเดือนที่แล้วเข้า Gmail ของเจ้าของ Google Sheet ทุกวันที่ 1 เวลา 08:00 น.'}</p>
+      <p class="hint" style="margin-bottom:0">เปิด / ปิด / ทดลองส่ง ที่ Google Sheet เมนู <b>ระบบห้องพัก → อีเมลสรุปรายเดือน</b> · ในแอปดูสรุปได้ที่กระดิ่งแจ้งเตือนตั้งแต่วันที่ 1 ของเดือน</p></div>`; }
+  if(!SELF_HOST || !LIVE) return '';
+  const st = MAIL.st;
+  const txt = !MAIL.loaded ? 'กำลังโหลด...' : !st ? 'ฐานข้อมูลยังไม่รองรับ: รันไฟล์ setup.sql เวอร์ชันใหม่ใน SQL Editor ของ Supabase ก่อน (รันซ้ำได้ ข้อมูลเดิมไม่หาย)'
+    : st.on ? `เปิดอยู่: ส่งเข้า <b>${esc(st.to)}</b><br>· สรุปเดือนที่แล้ว ทุกวันที่ 1 เวลา 08:00 น.<br>· ไฟล์สำรองข้อมูล (JSON) ทุกวันจันทร์ 03:00 น. (ทุก 7 วัน)`
+      + (st.last_backup ? `<br>ส่งไฟล์สำรองล่าสุด: ${timeAgo(st.last_backup)}` : '') + (st.last_error ? `<br><span style="color:var(--bad)">ส่งไม่สำเร็จครั้งล่าสุด: ${esc(st.last_error)}</span>` : '')
+    : 'ยังไม่ได้ตั้ง (ไม่ตั้งก็ใช้งานได้ปกติ: ดูสรุปเดือนที่กระดิ่งแจ้งเตือน และระบบจะเตือนให้กดดาวน์โหลดไฟล์สำรองทุก 7 วัน)';
+  return `<div class="card"><h3>📧 อีเมลสรุปรายเดือน + สำรองข้อมูลทุก 7 วัน</h3>
+    <p class="sm muted" style="margin-top:0">${txt}</p>
+    ${st ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="openMailForm()">${ic('settings')}ตั้งค่าอีเมล</button>${st.on ? `<button class="btn" id="mailT1" onclick="mailSendNow('summary')">ส่งสรุปเดือนที่แล้วตอนนี้</button><button class="btn" id="mailT2" onclick="mailSendNow('backup')">ส่งไฟล์สำรองตอนนี้</button>` : ''}</div>` : ''}</div>`;
+}
+function openMailForm(){
+  const st = MAIL.st || {};
+  openModal({title:'ตั้งค่าอีเมล (Resend)', size:'sm',
+    body:`<form id="mailForm" class="form-grid" onsubmit="return false">
+      ${field('อีเมลที่รับ', `<input name="to" type="email" value="${esc(st.to || '')}" placeholder="อีเมลที่สมัคร Resend">`, 'full')}
+      ${field('Resend API Key', `<input name="key" type="password" autocomplete="off" placeholder="${st.has_key ? 'ตั้งไว้แล้ว (เว้นว่าง = ใช้คีย์เดิม)' : 're_...'}">`, 'full')}
+      <label class="switch-line full"><input type="checkbox" name="on" ${st.on || !st.has_key ? 'checked' : ''}>เปิดส่งอีเมลอัตโนมัติ</label>
+    </form>
+    <div class="hint">สมัครฟรีที่ resend.com ด้วยอีเมลของคุณ → เมนู API Keys → Create API Key แล้ววางคีย์ที่นี่ (ดูขั้นตอนในคู่มือติดตั้ง)<br>
+      อีเมลที่รับต้องเป็นอีเมลเดียวกับที่สมัคร Resend · คีย์เก็บในฐานข้อมูล Supabase ของคุณเท่านั้น แอปอ่านกลับไม่ได้</div>`,
+    foot:`<button class="btn" onclick="closeModal()">ยกเลิก</button><button class="btn btn-primary" id="mailSave" onclick="saveMailForm()">${ic('check')}บันทึก</button>`});
+}
+async function saveMailForm(){
+  const f = $('#mailForm'), o = {to:f.to.value.trim(), key:f.key.value.trim(), on:f.on.checked};
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.to)) return toast('กรุณากรอกอีเมลให้ถูกต้อง', 'bad');
+  if(!o.key && !(MAIL.st && MAIL.st.has_key)) return toast('กรุณาวาง Resend API Key', 'bad');
+  if(o.key && !/^re_\w{8,}$/.test(o.key)) return toast('API Key ของ Resend ขึ้นต้นด้วย re_', 'bad');
+  $('#mailSave').disabled = true;
+  try { MAIL.st = await Supa.mailSave(o); closeModal(); toast('บันทึกแล้ว'); render(); loadLocalNotifs(false);
+    if(o.on && await confirmBox('ส่งอีเมลทดสอบ (สรุปเดือนที่แล้ว) ไปที่ ' + o.to + ' ตอนนี้เลยไหม?', {yes:'ส่งทดสอบ'})) mailSendNow('summary');
+  } catch(e){ $('#mailSave').disabled = false; toast('บันทึกไม่สำเร็จ: ' + (e.message || e), 'bad'); }
+}
+async function mailSendNow(kind){
+  const b = $(kind === 'backup' ? '#mailT2' : '#mailT1'); if(b) b.disabled = true;
+  try {
+    const id = await Supa.mailSend(kind);
+    toast('กำลังส่งอีเมล...');
+    let r = null;
+    for(let i = 0; i < 8 && !(r && r.done); i++){ await new Promise(ok => setTimeout(ok, 1500)); r = await Supa.mailResult(id); }
+    if(r && r.done && r.ok) toast(kind === 'backup' ? 'ส่งไฟล์สำรองเข้าอีเมลแล้ว' : 'ส่งอีเมลสรุปแล้ว ตรวจกล่องจดหมาย (และอีเมลขยะ)');
+    else toast('ส่งไม่สำเร็จ: ' + ((r && r.error) || 'ยังไม่ได้รับผลจาก Resend ลองตรวจอีเมลอีกครั้งภายหลัง'), 'bad');
+    await mailLoad(); render();
+  } catch(e){ toast('ส่งไม่สำเร็จ: ' + (e.message || e), 'bad'); if(b) b.disabled = false; }
 }
 async function resetDemo(){ if(!await confirmBox('ล้างข้อมูลทดลองและเริ่มใหม่ด้วยข้อมูลตัวอย่าง?', {danger:true, yes:'รีเซ็ต'})) return; Mock.reset(); reload(); }
 
@@ -3982,7 +4042,7 @@ const NT = {
   list:[], seenAt:'', shown:{}, ready:false,
   reset(){ this.list = []; this.seenAt = ''; this.shown = {}; this.ready = false; $('#ntfs').innerHTML = ''; renderBell(); }
 };
-const NTF_ICON = {bill:'📝', pay:'💰', tenant:'👤', repair:'🔧', security:'🚨', daily:'⏰', account:'⚠️', stay:'🛏️', clean:'🧹', renew:'💳', renewed:'✅', ticket:'💬', ann:'📢', summary:'📊'};
+const NTF_ICON = {bill:'📝', pay:'💰', tenant:'👤', repair:'🔧', security:'🚨', daily:'⏰', account:'⚠️', stay:'🛏️', clean:'🧹', renew:'💳', renewed:'✅', ticket:'💬', ann:'📢', summary:'📊', backup:'💾'};
 function ntfPrefs(){ try { return Object.assign({sound:true, quiet:true, qs:22, qe:7}, JSON.parse(localStorage.getItem('rent_ntf') || '{}')); } catch(e){ return {sound:true, quiet:true, qs:22, qe:7}; } }
 function setNtfPrefs(p){ try { localStorage.setItem('rent_ntf', JSON.stringify(p)); } catch(e){} }
 const unreadN = () => NT.list.filter(x => !NT.seenAt || x.updated_at > NT.seenAt).length;
@@ -4064,6 +4124,8 @@ function followLink(link){
   // @admin-end
   if(k === 'bill'&& id && DB.bills.find(b => b.id === id)) return openInvoice(id);
   if(k === 'stay' && id && DB.stays.find(s => s.id === id)) return openStay(id);
+  if(k === 'msum' && id) return openMonthSummary(id);
+  if(k === 'backup'){ closeModal(); go('settings'); return backupJSON(); }
   const page = {bill:'bills', bills:'bills', pay:'bills', tenant:'tenants', tenants:'tenants', repair:'repairs', repairs:'repairs', reports:'reports', settings:'settings', stay:'stays', stays:'stays', cleaning:'cleaning', support:'support'}[k];
   if(page && pageAllowed(page)){ closeModal(); go(page); }
 }
@@ -4073,10 +4135,89 @@ async function openNotifs(){
   openModal({title:'แจ้งเตือน', size:'sm',
     body: items.length ? `<div class="list ntf-list">${items.map(x => `<div class="row ${!seen || x.updated_at > seen ? 'unread' : ''}" onclick="closeModal();followLink('${esc(x.link || '')}')">
         <div class="ni">${NTF_ICON[x.kind] || '🔔'}</div>
-        <div class="main"><div class="t">${esc(x.title)}</div>${x.body ? `<div class="s">${esc(x.body)}</div>` : ''}<div class="s">${timeAgo(x.updated_at)}</div></div></div>`).join('')}</div>`
-      : emptyBox('check', 'ยังไม่มีแจ้งเตือนใน 30 วันที่ผ่านมา'),
-    foot:`<button class="btn" onclick="openNotifSettings()">${ic('settings')}ตั้งค่าแจ้งเตือน</button><div style="flex:1"></div><button class="btn btn-primary" onclick="closeModal()">ปิด</button>`});
+        <div class="main"><div class="t">${esc(x.title)}</div>${x.body ? `<div class="s">${esc(x.body)}</div>` : ''}<div class="s">${x.when || timeAgo(x.updated_at)}</div></div></div>`).join('')}</div>`
+      : emptyBox('check', STAFF_ON ? 'ยังไม่มีแจ้งเตือนใน 30 วันที่ผ่านมา' : 'วันนี้ไม่มีเรื่องที่ต้องดูแล'),
+    foot:`${STAFF_ON ? `<button class="btn" onclick="openNotifSettings()">${ic('settings')}ตั้งค่าแจ้งเตือน</button>` : ''}<div style="flex:1"></div><button class="btn btn-primary" onclick="closeModal()">ปิด</button>`});
+  if(!STAFF_ON){ NT.seenAt = new Date().toISOString(); try { localStorage.setItem(NT_LOCAL_KEY, NT.seenAt); } catch(e){} renderBell(); return; }
   if(unreadN()){ try { NT.seenAt = await Supa.markSeen(); renderBell(); } catch(e){} }
+}
+
+/* ---------- แจ้งเตือนในแอป แพ็กเกจ B/C (และโหมดทดลอง): ไม่มีเซิร์ฟเวอร์แจ้งเตือน ----------
+   คำนวณจากข้อมูลทุกครั้งที่เปิด/โหลดแอป: สรุปประจำวัน (เปลี่ยนทุกวัน) + สรุปเดือนที่แล้ว (ตั้งแต่วันที่ 1)
+   + แพ็กเกจ C ที่ไม่ได้ตั้งอีเมล: เตือนดาวน์โหลดไฟล์สำรองทุก 7 วัน · จำว่าอ่านแล้วในเครื่องนี้ */
+const NT_LOCAL_KEY = 'rent_ntf_local' + (LIVE ? '' : '_demo');
+const BACKUP_AT_KEY = 'rent_backup_at';
+const dayStamp = d => new Date(d + 'T00:00:00').toISOString();
+function monthSummary(m){
+  const d1 = m + '-01', d2 = m + '-31', inM = v => String(v || '').startsWith(m);
+  const bs = DB.bills.filter(b => b.month === m), paid = bs.filter(b => b.status === 'paid'), unpaid = bs.filter(b => b.status !== 'paid');
+  const mon = r2(sum(paid, billIncome)), day = r2(sum(DB.stays, s => stayCash(s, d1, d2)));
+  let nights = 0; DB.stays.filter(stayActive).forEach(s => parseExtras(s.nightly).forEach(x => { if(inM(x.d)) nights++; }));
+  const exp = r2(sum(DB.expenses.filter(e => inM(e.date)), 'amount'));
+  return {m, mon, day, income:r2(mon + day), exp, expN:DB.expenses.filter(e => inM(e.date)).length, net:r2(mon + day - exp),
+    billsPaid:paid.length, billsUnpaid:unpaid.length, unpaidAmt:r2(sum(unpaid, 'total')),
+    nights, stays:DB.stays.filter(s => stayActive(s) && inM(s.checkIn)).length,
+    repNew:DB.repairs.filter(r => inM(r.date)).length, repDone:DB.repairs.filter(r => r.status === 'done' && inM(r.doneDate)).length};
+}
+const showDailyPart = () => DAILY_ON && (BIZ === 'daily' || hasDaily() || DB.stays.length > 0);
+function localNotifs(){
+  const today = todayStr(), out = [], ts = dayStamp(today), roomNo = id => { const r = roomById(id); return r ? r.number : '-'; };
+  const add = (id, kind, title, body, link) => out.push({id:id + ':' + today, kind, title, body, link, updated_at:ts, when:'วันนี้'});
+  if(MONTHLY_ON()){
+    const od = DB.bills.filter(b => b.status !== 'paid' && b.dueDate && b.dueDate < today);
+    if(od.length) add('od', 'daily', 'มีบิลค้างจ่ายเกินกำหนด ' + od.length + ' บิล', 'รวม ' + baht(sum(od, 'total')) + ' · ห้อง ' + od.map(b => b.roomNumber || roomNo(b.roomId)).slice(0, 15).join(', '), 'bills');
+    const te = DB.tenants.filter(t => t.status !== 'moved' && t.endDate && [30, 7, 1].includes(daysUntil(t.endDate)));
+    if(te.length) add('te', 'tenant', 'สัญญาเช่าใกล้หมด ' + te.length + ' ราย', te.map(t => t.name + ' (ห้อง ' + roomNo(t.roomId) + ') หมด ' + dShort(t.endDate)).join(', '), 'tenants');
+  }
+  const rp = DB.repairs.filter(r => r.status !== 'done');
+  if(rp.length) add('rp', 'repair', 'งานซ่อมค้าง ' + rp.length + ' งาน', rp.slice(0, 10).map(r => roomNo(r.roomId) + ': ' + (r.title || '')).join(', '), 'repairs');
+  if(DAILY_ON && dailyRooms().length){
+    const ci = DB.stays.filter(s => s.status === 'booked' && s.checkIn && s.checkIn <= today);
+    if(ci.length) add('ci', 'stay', 'วันนี้รอเช็กอิน ' + ci.length + ' ห้อง', ci.map(s => 'ห้อง ' + (s.roomNumber || roomNo(s.roomId)) + ' ' + (s.guestName || '') + (s.checkIn < today ? ' (เลยวันเข้า)' : '')).join(', '), 'stays');
+    const co = DB.stays.filter(s => s.status === 'in' && s.checkOut && s.checkOut <= today);
+    if(co.length) add('co', 'stay', 'วันนี้รอเช็กเอาต์ ' + co.length + ' ห้อง', co.map(s => 'ห้อง ' + (s.roomNumber || roomNo(s.roomId)) + ' ' + (s.guestName || '') + (s.checkOut < today ? ' (เลยวันออก)' : '')).join(', '), 'stays');
+    const dr = dailyRooms().filter(r => r.cleanStatus === 'dirty');
+    if(dr.length) add('cl', 'clean', 'ห้องรอทำความสะอาด ' + dr.length + ' ห้อง', 'ห้อง ' + dr.map(r => r.number).join(', '), 'cleaning');
+  }
+  // สรุปเดือนที่แล้ว: ขึ้นตั้งแต่วันที่ 1 ของเดือนใหม่ (แสดงอยู่ทั้งเดือน)
+  const pm = addMonth(today.slice(0, 7), -1), x = monthSummary(pm);
+  if(DB.rooms.length && (x.income || x.exp || x.billsUnpaid || x.stays || x.repNew)){
+    out.push({id:'msum:' + pm, kind:'summary', title:'สรุปเดือน ' + monthTH(pm),
+      body:'รายรับ ' + baht(x.income) + ' · รายจ่าย ' + baht(x.exp) + ' · คงเหลือ ' + baht(x.net) + (MONTHLY_ON() && x.billsUnpaid ? ' · บิลค้าง ' + x.billsUnpaid + ' บิล' : ''),
+      link:'msum:' + pm, updated_at:dayStamp(today.slice(0, 7) + '-01')});
+  }
+  // แพ็กเกจ C ที่ยังไม่ได้ตั้งอีเมลสำรองข้อมูล: เตือนดาวน์โหลดไฟล์สำรองเมื่อไม่ได้ดาวน์โหลดเกิน 7 วัน
+  if(SELF_HOST && DB.rooms.length && !(MAIL.st && MAIL.st.on)){
+    let last = ''; try { last = localStorage.getItem(BACKUP_AT_KEY) || ''; } catch(e){}
+    if(!last || Date.now() - new Date(last).getTime() > 7 * 864e5)
+      add('bk', 'backup', 'ถึงเวลาสำรองข้อมูล', last ? 'ดาวน์โหลดไฟล์สำรองล่าสุดเมื่อ ' + timeAgo(last) + ' แตะเพื่อดาวน์โหลดใหม่' : 'ยังไม่เคยดาวน์โหลดไฟล์สำรองในเครื่องนี้ แตะเพื่อดาวน์โหลด (หรือตั้งอีเมลให้ระบบส่งไฟล์สำรองให้ทุก 7 วัน)', 'backup');
+  }
+  return out;
+}
+function loadLocalNotifs(pop){
+  if(STAFF_ON || ME.staff) return;
+  NT.list = localNotifs(); NT.ready = true;
+  try { NT.seenAt = localStorage.getItem(NT_LOCAL_KEY) || ''; } catch(e){ NT.seenAt = ''; }
+  $('#bellBtn').classList.remove('hide');
+  renderBell();
+  const c = unreadN();
+  if(pop && c) popNotif({id:'sum', kind:'daily', title:`มีแจ้งเตือนใหม่ ${c} รายการ`, body:'แตะเพื่อดูทั้งหมด', link:'@list'}, false);
+}
+function openMonthSummary(m){
+  const x = monthSummary(m), mo = MONTHLY_ON(), da = showDailyPart();
+  const row = (k, v, b) => `<div style="display:flex;gap:12px;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line)${b ? ';font-weight:700' : ''}"><span>${k}</span><span style="white-space:nowrap;text-align:right">${v}</span></div>`;
+  openModal({title:'📊 สรุปเดือน ' + monthTH(m), size:'sm',
+    body:`<div>
+      ${mo ? row('รายได้ห้องพักรายเดือน (บิลที่รับเงินแล้ว ' + x.billsPaid + ' บิล)', baht(x.mon)) : ''}
+      ${da ? row('รายได้ห้องพักรายวัน (เงินที่รับจริง)', baht(x.day)) : ''}
+      ${row('รวมรายรับ', baht(x.income), 1)}
+      ${row('รายจ่าย (' + x.expN + ' รายการ)', baht(x.exp))}
+      ${row('คงเหลือ', baht(x.net), 1)}
+      ${mo ? row('บิลค้างชำระของเดือนนี้', x.billsUnpaid ? x.billsUnpaid + ' บิล · ' + baht(x.unpaidAmt) : 'ไม่มี') : ''}
+      ${da ? row('ห้องพักรายวัน', x.stays + ' การจอง · ' + x.nights + ' คืน') : ''}
+      ${row('งานซ่อม', 'แจ้งใหม่ ' + x.repNew + ' · เสร็จ ' + x.repDone)}
+    </div><p class="hint" style="margin-bottom:0">ไม่นับเงินประกัน/เงินมัดจำที่ต้องคืน · ดูละเอียดได้ที่เมนูรายงาน</p>`,
+    foot:`<button class="btn" onclick="closeModal();go('reports')">${ic('chart')}ดูรายงาน</button><div style="flex:1"></div><button class="btn btn-primary" onclick="closeModal()">ปิด</button>`});
 }
 
 /* ---------- เสียง (สร้างเสียงเอง ไม่ต้องโหลดไฟล์) ---------- */
@@ -5611,6 +5752,7 @@ async function load(quiet){
     if(vendorView() && !quiet) cur = 'admin'; // @admin-line
     applyBrand(); render();
     if(STAFF_ON){ startLive(); if(!NT.ready) loadNotifs().catch(() => {}); }
+    else { const first = !NT.ready; if(SELF_HOST && first) await mailLoad(); loadLocalNotifs(first); }   // B/C/ทดลอง: แจ้งเตือนคำนวณในเครื่อง
     // บริการ & แพ็กเกจ: โหลดเรื่องที่ร้านตอบกลับ (ลูกค้า) / นับเรื่องที่ลูกค้าแจ้งเข้ามา (แอดมิน) เพื่อขึ้นตัวเลขที่เมนู // @admin-line
     if(STAFF_ON && !ME.staff){ if(isAdmin()){ if(typeof loadTicketCount === 'function') loadTicketCount(); } else if(!SUP.loaded) loadSupport(); } // @admin-line
   } catch(e){
