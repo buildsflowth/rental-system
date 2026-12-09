@@ -3812,16 +3812,23 @@ function pickViewAs(){
   try { sessionStorage.setItem('rent_view', VIEW_AS); } catch(e){}
   if(ask) setTimeout(openViewPicker, 300);
 }
+// รูปแบบห้องพักของบัญชีแอดมินเอง (แยกดู รายเดือน / รายวัน / รวม) จำไว้ในเครื่อง · ข้อมูลชุดเดียวกัน ต่างแค่เมนูที่แสดง
+const ADMIN_BIZ_KEY = 'rent_admin_biz';
+function adminBiz(){ let b = ''; try { b = localStorage.getItem(ADMIN_BIZ_KEY) || ''; } catch(e){} return b === 'monthly' || b === 'daily' ? b : 'both'; }
 function openViewPicker(){
   if(!isAdmin()) return;
-  const opt = [['user', 'home', 'ระบบจัดการห้องพัก', 'ใช้งานที่พักของคุณ: ห้อง บิล การจอง รายงาน'],
-    ['vendor', 'shop', 'ผู้ขายระบบ', 'ลูกค้า ใบแจ้งหนี้ ราคาแพ็กเกจ ประกาศ และเรื่องที่ลูกค้าแจ้ง']];
+  const ab = adminBiz(), u = VIEW_AS !== 'vendor';
+  const opt = [['user', 'monthly', 'door', 'ห้องพักรายเดือน', 'หอพัก อพาร์ทเมนท์: ห้อง ผู้เช่า มิเตอร์ บิล รายงาน'],
+    ['user', 'daily', 'bed', 'ห้องพักรายวัน', 'รีสอร์ท โรงแรม: ปฏิทิน การจอง เช็กอิน เช็กเอาต์ ทำความสะอาด'],
+    ['user', 'both', 'calendar', 'ห้องพักรายวัน + รายเดือน', 'ใช้ทั้งสองแบบในระบบเดียว'],
+    ['vendor', '', 'shop', 'ผู้ขายระบบ', 'ลูกค้า ใบแจ้งหนี้ ราคาแพ็กเกจ ประกาศ และเรื่องที่ลูกค้าแจ้ง']];
   openModal({title:'เข้าใช้งานส่วนไหน?', size:'sm',
-    body:`<p class="muted sm" style="margin:0 0 12px">สลับได้ตลอดจากเมนูด้านซ้าย (มือถือ: เมนูอื่น)</p><div class="demo-pick">${opt.map(([v, i, t, d]) =>
-      `<a class="demo-opt${VIEW_AS === v ? ' on' : ''}" onclick="setViewAs('${v}')"><span class="demo-ic">${ic(i)}</span><span><b>${t}</b><small>${d}</small></span></a>`).join('')}</div>`});
+    body:`<p class="muted sm" style="margin:0 0 12px">สลับได้ตลอดจากปุ่ม ⇆ ด้านบน หรือเมนูด้านซ้าย (มือถือ: เมนูอื่น)</p><div class="demo-pick">${opt.map(([v, b, i, t, d]) =>
+      `<a class="demo-opt${(v === 'vendor' ? !u : u && ab === b) ? ' on' : ''}" onclick="setViewAs('${v}','${b}')"><span class="demo-ic">${ic(i)}</span><span><b>${t}</b><small>${d}</small></span></a>`).join('')}</div>`});
 }
-function setViewAs(v){
+function setViewAs(v, b){
   VIEW_AS = v === 'vendor' ? 'vendor' : 'user';
+  if(b){ try { localStorage.setItem(ADMIN_BIZ_KEY, b); } catch(e){} setBiz(adminBiz()); }
   try { sessionStorage.setItem('rent_view', VIEW_AS); localStorage.setItem('rent_view_last', VIEW_AS); } catch(e){}
   let p = '';
   if(VIEW_AS === 'user'){ try { p = sessionStorage.getItem('rent_page') || ''; } catch(e){} }
@@ -5746,6 +5753,7 @@ async function load(quiet){
     setBiz(DEMO ? (location.search.match(/[?&]mode=(daily|monthly)/) || [])[1]
       : d.account && !d.account.is_admin ? d.account.biz_mode
       : IS_GAS ? DB.settings.bizMode : SELF_HOST ? SUPA_CFG.bizMode : 'both');    LIVE_DIRTY = false;
+    if(isAdmin() && !DEMO) setBiz(adminBiz()); // @admin-line
     if(!quiet || !isAdmin()) pickViewAs(); // @admin-line
     if(STAFF_ON) applyRole();
     syncAccountUI();
