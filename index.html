@@ -567,7 +567,7 @@ function applyUI(){
 }
 applyUI();
 </script>
-<meta name="app-build" content="20261210005303">
+<meta name="app-build" content="20261210013207">
 </head>
 <body>
 <div class="loadbar" id="loadbar"></div>
@@ -3119,6 +3119,9 @@ function stayMoney(s){
 }
 // เงินรายวันที่รับจริงในช่วงวันที่ (ไม่นับเงินประกัน, หักเงินที่คืนลูกค้า)
 const stayCash = (s, from, to) => sum(parseExtras(s.payments).filter(p => PAY_SIGN[p.kind] && p.date >= from && p.date <= to), p => PAY_SIGN[p.kind] * n(p.amount));
+// เวลาที่รับ/คืนเงิน (จากเวลาที่บันทึก ถ้าวันเดียวกับวันที่รับเงิน)
+const locDay = at => { const x = new Date(at); return isNaN(x) ? '' : x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate()); };
+const payTime = p => { const x = p && p.at ? new Date(p.at) : null; return x && !isNaN(x) && locDay(p.at) === String(p.date || '').slice(0,10) ? pad(x.getHours())+':'+pad(x.getMinutes())+' น.' : ''; };
 const newPay = (p, method, slip) => Object.assign({id:rid(), date:todayStr(), method:method || 'เงินสด', slip:slip || '', by:ME.uid || '', at:new Date().toISOString()}, p);
 const whoDid = s => { const w = personName(s.updatedBy); return w ? ' (โดย ' + w + ' ' + timeAgo(s.updatedAt) + ')' : ''; };
 
@@ -3384,7 +3387,7 @@ function openStay(id){
     s.note ? 'หมายเหตุ: ' + esc(s.note) : '', s.cancelReason ? '<span style="color:var(--bad)">เหตุผลที่ยกเลิก: ' + esc(s.cancelReason) + '</span>' : ''
   ].filter(Boolean).map(x => `<div class="sm" style="margin-top:3px">${x}</div>`).join('');
   const items = m.items.map(x => `<tr><td>${esc(x.name)}${n(x.qty) > 1 ? ' × ' + x.qty : ''}${x.kind === 'fee' ? ' <span class="sm muted">· หักตอนออก</span>' : ''}</td><td class="r">${fmt(n(x.amount) * (n(x.qty) || 1))}</td></tr>`).join('');
-  const pays = m.pays.map(p => `<tr><td>${dShort(p.date)} · ${PAY_KIND[p.kind] || esc(p.kind)}${p.name ? ' <span class="sm muted">(' + esc(p.name) + ')</span>' : ''}<div class="sm muted">${esc(p.method || '')}${STAFF_ON && p.by ? ' · ' + esc(personName(p.by)) : ''}</div></td>
+  const pays = m.pays.map(p => `<tr><td>${dShort(p.date)} · ${PAY_KIND[p.kind] || esc(p.kind)}${p.name ? ' <span class="sm muted">(' + esc(p.name) + ')</span>' : ''}<div class="sm muted">${payTime(p) ? payTime(p) + ' · ' : ''}${esc(p.method || '')}${STAFF_ON && p.by ? ' · ' + esc(personName(p.by)) : ''}</div></td>
     <td class="r">${p.kind === 'refund' || p.kind === 'refund_pay' ? '−' : ''}${fmt(p.amount)} ${p.slip ? proofBtn(p.slip, 'หลักฐาน') : ''}</td></tr>`).join('');
   const own = !ME.staff, foot = [];
   if(own) foot.push(`<button class="btn btn-danger btn-sm" onclick="deleteStay('${id}')">${ic('trash')}ลบ</button>`);
@@ -3624,6 +3627,7 @@ function stayDocHTML(s){
       <div class="inv-box"><div class="k">ผู้เข้าพัก</div><div class="v">${esc(s.guestName)}</div>${s.phone ? `<div class="k" style="margin-top:6px">โทร</div><div class="v">${esc(s.phone)}</div>` : ''}<div class="k" style="margin-top:6px">ห้องพัก</div><div class="v">ห้อง ${esc(s.roomNumber)}</div></div>
       <div class="inv-box"><table class="inv-kv">
         <tr><td>เลขที่การจอง</td><td>${esc(String(s.id).slice(0, 8).toUpperCase())}</td></tr>
+        ${s.createdAt ? `<tr><td>ทำรายการเมื่อ</td><td>${dateFullTH(locDay(s.createdAt), s.createdAt)}</td></tr>` : ''}
         <tr><td>เช็กอิน</td><td>${dateTH(s.checkIn)} ${DS().cin}</td></tr>
         <tr><td>เช็กเอาต์</td><td>${dateTH(s.checkOut)} ${DS().cout}</td></tr>
         <tr><td>จำนวน</td><td>${nightsN(s.checkIn, s.checkOut)} คืน${n(s.guests) ? ' · ' + esc(s.guests) + ' คน' : ''}</td></tr>
@@ -3638,7 +3642,7 @@ function stayDocHTML(s){
     <div class="inv-total"><span>รวมทั้งสิ้น</span><span class="v">${baht(m.grand)}</span></div>
     <div class="inv-words">(${bahtText(m.grand)})</div>
     ${pays.length ? `<table class="inv-tbl" style="margin-top:14px"><thead><tr><th>วันที่</th><th>การรับ/คืนเงิน</th><th>ช่องทาง</th><th class="r">บาท</th></tr></thead><tbody>
-      ${pays.map(p => `<tr><td>${dateTH(p.date)}</td><td>${PAY_KIND[p.kind] || esc(p.kind)}${p.name ? ' (' + esc(p.name) + ')' : ''}</td><td class="d">${esc(p.method || '')}</td><td class="r">${p.kind === 'refund' || p.kind === 'refund_pay' ? '−' : ''}${fmt(p.amount)}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${pays.map(p => `<tr><td style="white-space:nowrap">${dateTH(p.date)}${payTime(p) ? '<br><small>เวลา ' + payTime(p) + '</small>' : ''}</td><td>${PAY_KIND[p.kind] || esc(p.kind)}${p.name ? ' (' + esc(p.name) + ')' : ''}</td><td class="d">${esc(p.method || '')}</td><td class="r">${p.kind === 'refund' || p.kind === 'refund_pay' ? '−' : ''}${fmt(p.amount)}</td></tr>`).join('')}</tbody></table>` : ''}
     <div class="inv-note"><b>${cx ? 'ยกเลิกแล้ว' : m.balance > 0 ? 'ยอดคงเหลือที่ต้องชำระ ' + baht(m.balance) : 'ชำระครบแล้ว'}</b>${m.held > 0 ? ' · เงินประกันที่รับไว้ ' + baht(m.held) + ' (คืนเมื่อเช็กเอาต์)' : ''}</div>
     <div class="inv-sign"><div><div class="line">${st.signImage && (st.signMode || 'all') !== 'none' ? `<img class="sig-img" src="${st.signImage}" alt="">` : ''}</div>ผู้รับเงิน<br><small>(${esc(st.ownerName || '..............................')})</small></div>
       <div><div class="line"></div>ผู้เข้าพัก<br><small>(${esc(s.guestName)})</small></div></div>
