@@ -99,6 +99,74 @@
   window.addEventListener('online', net); window.addEventListener('offline', net);
   document.addEventListener('DOMContentLoaded', function(){ document.body.appendChild(bar); net(); });
 
+  // ---------- แจ้งอัปเดตระบบ: เทียบเลขเวอร์ชันของหน้านี้ (meta app-build) กับ sw.js บนเซิร์ฟเวอร์ ----------
+  var UPD_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>';
+  var OK_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  css.textContent +=
+    '.pwa-upd{text-align:center}' +
+    '.pwa-upd .pwa-badge{width:56px;height:56px;border-radius:50%;margin:2px auto 12px;display:flex;align-items:center;justify-content:center;background:#F3EBDF;color:var(--brown,#8B6A4E)}' +
+    '.pwa-upd h4{justify-content:center;font-size:19px}' +
+    '.pwa-upd .pwa-ok{background:var(--brown,#8B6A4E)}' +
+    '.pwa-upd .pwa-later{margin-top:8px;width:100%;border:0;background:none;color:#7A6A5B;font:inherit;padding:8px;cursor:pointer}' +
+    '.pwa-upd .pwa-how{background:#FAF6F0;border-radius:12px;padding:12px 14px;margin:4px 0 0;text-align:left;font-size:14px;line-height:1.6;color:#3B2F25}';
+  function myBuild(){ var m = document.querySelector('meta[name="app-build"]'); return m ? m.content : ''; }
+  var updOpen = false;
+  function box(html, onBtn){
+    var o = document.createElement('div');
+    o.className = 'pwa-ov'; o.id = 'pwaUpd';
+    o.innerHTML = '<div class="pwa-box pwa-upd" role="dialog" aria-modal="true">' + html + '</div>';
+    o.addEventListener('click', function(e){ var c = e.target.closest && e.target.closest('button'); if(c) onBtn(c.getAttribute('data-a'), o); });
+    document.body.appendChild(o);
+    return o;
+  }
+  function showUpdate(v){
+    if(updOpen || document.getElementById('pwaUpd')) return;
+    updOpen = true;
+    box('<div class="pwa-badge">' + UPD_ICON + '</div><h4>มีอัปเดตระบบใหม่</h4>' +
+      '<p>ระบบได้รับการปรับปรุงให้ใช้งานได้ดียิ่งขึ้น แนะนำให้อัปเดตตอนนี้<br>ข้อมูลทั้งหมดของคุณยังอยู่ครบ ไม่หายไปไหน</p>' +
+      '<button class="pwa-ok" data-a="go">อัปเดตตอนนี้</button><button class="pwa-later" data-a="later">ไว้ภายหลัง</button>',
+      function(a, o){
+        if(a === 'later'){ o.remove(); updOpen = false; laterAt = Date.now(); return; }
+        o.querySelector('.pwa-ok').textContent = 'กำลังอัปเดต…'; o.querySelector('.pwa-ok').disabled = true;
+        try { sessionStorage.setItem('pwa_upd_done', v); } catch(e){}
+        var done = function(){ location.reload(); };
+        var jobs = [];
+        if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.map(function(k){ return caches.delete(k); })); }));
+        if(navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistration().then(function(r){ return r && r.update(); }));
+        Promise.all(jobs).then(done, done);
+        setTimeout(done, 4000);
+      });
+  }
+  function showReopen(){
+    var how = installed()
+      ? (isIOS || isAndroid ? 'ปัดแอปนี้ออกจากหน้าแอปที่เปิดอยู่ แล้วแตะไอคอน <b>ระบบจัดการห้องพัก</b> เพื่อเปิดใหม่' : 'ปิดหน้าต่างแอปนี้ แล้วเปิดใหม่จากไอคอน <b>ระบบจัดการห้องพัก</b>')
+      : 'ปิดแท็บนี้ แล้วเปิดลิงก์ระบบใหม่อีกครั้ง';
+    box('<div class="pwa-badge">' + OK_ICON + '</div><h4>อัปเดตเรียบร้อยแล้ว</h4>' +
+      '<p>เพื่อให้ระบบทำงานได้สมบูรณ์ กรุณาออกจากแอปแล้วเข้าใหม่อีกครั้ง</p><div class="pwa-how">' + how + '</div>' +
+      '<button class="pwa-ok" data-a="ok">เข้าใจแล้ว</button>', function(a, o){ o.remove(); });
+  }
+  var laterAt = 0, lastCheck = 0;
+  function checkUpdate(){
+    var mine = myBuild();
+    if(!mine || /__/.test(mine) || !/^https?:$/.test(location.protocol) || navigator.onLine === false) return;
+    if(Date.now() - lastCheck < 60e3 || Date.now() - laterAt < 30 * 60e3) return;
+    lastCheck = Date.now();
+    fetch('sw.js?v=' + Date.now(), {cache: 'no-store'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){
+      var m = /rental-(\d{8,})/.exec(t || ''); if(!m || m[1] === mine) return;
+      var done = ''; try { done = sessionStorage.getItem('pwa_upd_done') || ''; } catch(e){}
+      if(done === m[1]) return;   // อัปเดตไปแล้วรอบนี้ (กันเด้งซ้ำถ้าไฟล์บนเซิร์ฟเวอร์ยังไม่ครบ)
+      showUpdate(m[1]);
+    }).catch(function(){});
+  }
+  window.addEventListener('load', function(){
+    var done = ''; try { done = sessionStorage.getItem('pwa_upd_done') || ''; } catch(e){}
+    var told = ''; try { told = sessionStorage.getItem('pwa_upd_told') || ''; } catch(e){}
+    if(done && told !== done){ try { sessionStorage.setItem('pwa_upd_told', done); } catch(e){} setTimeout(showReopen, 600); }
+    setTimeout(checkUpdate, 8000);
+    setInterval(checkUpdate, 30 * 60e3);
+  });
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') checkUpdate(); });
+
   sync();
-  window.PWA = { install: install, installed: installed, canPrompt: function(){ return !!deferred; } };
+  window.PWA = { checkUpdate: checkUpdate, showUpdate: showUpdate, showReopen: showReopen, install: install, installed: installed, canPrompt: function(){ return !!deferred; } };
 })();

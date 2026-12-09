@@ -82,6 +82,11 @@ p.s{text-align:center;color:var(--muted);margin:0 auto 32px;max-width:720px}
 .terms td.o{width:1%;padding-left:10px;text-align:right}
 .terms a.buy{display:inline-block;white-space:nowrap;font-size:13px;font-weight:700;color:var(--brand);border:1px solid var(--brand);border-radius:999px;padding:3px 12px;text-decoration:none}
 .terms a.buy:hover{background:var(--brand);color:#fff}
+.terms tr.fr td{background:#FBF1E4;border-top:0;padding:8px 0}
+.terms tr.fr td:first-child{padding-left:10px;border-radius:10px 0 0 10px}
+.terms tr.fr td.o{padding-right:10px;border-radius:0 10px 10px 0}
+.terms tr.fr small{color:var(--muted);font-weight:400}
+.terms tr.fr a.buy{background:var(--brand);color:#fff}
 .promo{margin-top:22px;background:linear-gradient(135deg,#8B6A4E,#6F523A);color:#fff;border:0;display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:center}
 .promo h3{margin:6px 0;font-size:24px}
 .promo p{margin:0;opacity:.9}
@@ -275,10 +280,14 @@ footer a:hover{color:var(--brand)}
   function render(){
     var p = P[mode], f = FP[mode], b = B[mode];
     var row = function(k, l){ return '<tr><td>' + l + '</td><td>฿' + fmt(p[k]) + '</td><td class="o"><a class="buy" target="_blank" rel="noopener" href="' + ask('สั่งซื้อ A ' + OKW[mode] + ' ' + l) + '">สั่งซื้อ</a></td></tr>'; };
+    // โปรรุ่นแรก: ปุ่มสั่งซื้อแยก (ไม่ต้องเลือก 1 หรือ 3 เดือน) ส่ง "สั่งซื้อโปรรุ่นแรก <รูปแบบ>" = คีย์เวิร์ด LINE
+    var today0 = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+    var fd = PROMOS.filter(function(x){ return x && x.tag === 'รุ่นแรก' && x.active !== false && (!x.until || x.until >= today0) && x.pay && +x.pay[mode] > 0; })[0];
+    var frow = fd ? '<tr class="fr"><td><b>🎁 โปรรุ่นแรก</b><br><small>' + (+fd.limit ? fd.limit + ' ท่านแรก · ' : '') + 'ได้ ' + (+fd.months || 3) + ' เดือน</small></td><td>฿' + fmt(fd.pay[mode]) + (p[String(+fd.months || 3)] ? '<br><small><s>฿' + fmt(p[String(+fd.months || 3)]) + '</s></small>' : '') + '</td><td class="o"><a class="buy" target="_blank" rel="noopener" href="' + ask('สั่งซื้อโปรรุ่นแรก ' + OKW[mode]) + '">สั่งซื้อ</a></td></tr>' : '';
     document.getElementById('plans').innerHTML =
       '<div class="card plan hot"><span class="ribbon">ยอดนิยม</span><div class="k">แพ็กเกจ A</div><h3>แบบเช่าใช้</h3><p class="d">จ่ายเป็นรอบ เปิดใช้ได้ทันที ร้านดูแลระบบ อัปเดตฟรีตลอด</p>' +
         '<div class="price">฿' + fmt(p['1']) + ' <small>/ เดือน</small></div>' +
-        '<table class="terms">' + row('1', '1 เดือน') + row('3', '3 เดือน') + row('6', '6 เดือน') + row('12', '1 ปี') + '</table>' +
+        '<table class="terms">' + frow + row('1', '1 เดือน') + row('3', '3 เดือน') + row('6', '6 เดือน') + row('12', '1 ปี') + '</table>' +
         '<ul><li>สูงสุด 30 ห้อง</li><li>ผู้ดูแลหอพัก 2 คน + แจ้งเตือนบนมือถือ</li><li>อีเมลเตือนก่อนหมดอายุ</li><li>รูปมิเตอร์เก็บ 12 เดือน</li></ul>' +
         '<a class="btn btn-primary" target="_blank" rel="noopener" href="' + ask('สนใจ A ' + KW[mode]) + '">สั่งซื้อทาง LINE</a></div>' +
       '<div class="card plan"><div class="k">แพ็กเกจ B</div><h3>ซื้อขาด Google Sheet</h3><p class="d">จ่ายครั้งเดียว ระบบและข้อมูลอยู่ใน Google Sheet ของคุณเอง</p>' +
@@ -299,10 +308,11 @@ footer a:hover{color:var(--brand)}
       var until = dt ? dt.getDate() + ' ' + ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][dt.getMonth()] + ' ' + (dt.getFullYear() + 543) : '';
       var cond = [founder ? 'ร้านตั้งค่าห้องและผู้เช่าให้ฟรี' : '', x.renew ? 'ต่ออายุลด 20% ทุกครั้ง (ต่อก่อนหมดอายุ)' : '',
         (until ? 'หมดเขต ' + until : '') + (until && +x.limit ? ' หรือครบ ' + x.limit + ' ท่าน' : !until && +x.limit ? 'เฉพาะ ' + x.limit + ' ท่านแรก' : ''), '1 สิทธิ์ต่อที่พัก'].filter(Boolean).join(' · ');
-      var msg = founder ? 'สนใจโปรรุ่นแรก ' + KW[mode] : ('สนใจโปร' + x.name).slice(0, 21) + ' ' + KW[mode];
+      var msg = founder ? 'สั่งซื้อโปรรุ่นแรก ' + OKW[mode] : ('สนใจโปร' + x.name).slice(0, 21) + ' ' + KW[mode];
       return '<div class="card promo"><div><span class="chip">โปรโมชัน' + (+x.limit ? ' · ' + x.limit + ' ท่านเท่านั้น' : '') + '</span><h3>' + esc(x.name) + '</h3>' +
         '<p>แพ็กเกจ A (' + NAME[mode] + ') จ่าย ฿' + fmt(pay) + ' ใช้ได้ ' + mo + ' เดือน · ' + cond + '</p>' +
-        '<a class="btn" style="margin-top:16px" target="_blank" rel="noopener" href="' + ask(msg) + '">รับสิทธิ์ทาง LINE</a></div>' +
+        '<a class="btn" style="margin-top:16px" target="_blank" rel="noopener" href="' + ask(msg) + '">' + (founder ? 'สั่งซื้อโปรรุ่นแรก ฿' + fmt(pay) + ' (ได้ ' + mo + ' เดือน)' : 'รับสิทธิ์ทาง LINE') + '</a>' +
+        (founder ? '<div style="margin-top:8px;font-size:13px;opacity:.85">กดปุ่มนี้ปุ่มเดียว ไม่ต้องเลือก 1 หรือ 3 เดือน</div>' : '') + '</div>' +
         (x.renew ? '<div class="box">ราคาต่ออายุรุ่นแรก (' + NAME[mode] + ')<br><b>฿' + fmt(f['1']) + '</b> / เดือน<br><span style="opacity:.85;font-size:14px">3 เดือน ฿' + fmt(f['3']) + ' · 6 เดือน ฿' + fmt(f['6']) + ' · 12 เดือน ฿' + fmt(f['12']) + '</span></div>'
           : '<div class="box">ราคาปกติ ' + mo + ' เดือน<br><b><s style="opacity:.7;font-size:20px">฿' + fmt(full) + '</s> ฿' + fmt(pay) + '</b><br><span style="opacity:.85;font-size:14px">' + (full > pay ? 'ประหยัด ฿' + fmt(full - pay) : '') + '</span></div>') + '</div>';
     }).join('');
