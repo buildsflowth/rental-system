@@ -155,6 +155,14 @@
       var m = /rental-(\d{8,})/.exec(t || ''); if(!m || m[1] === mine) return;
       var done = ''; try { done = sessionStorage.getItem('pwa_upd_done') || ''; } catch(e){}
       if(done === m[1]) return;   // อัปเดตไปแล้วรอบนี้ (กันเด้งซ้ำถ้าไฟล์บนเซิร์ฟเวอร์ยังไม่ครบ)
+      // บัญชีผู้ขาย (เจ้าของระบบ): ไม่แสดงหน้าต่าง อัปเดตเงียบ ๆ ให้เปิดครั้งถัดไปได้เวอร์ชันใหม่
+      var skip = false; try { skip = !!(window.PWA_SKIP_UPDATE && window.PWA_SKIP_UPDATE()); } catch(e){}
+      if(skip){
+        laterAt = Date.now();
+        if(window.caches) caches.keys().then(function(ks){ ks.forEach(function(k){ caches.delete(k); }); });
+        if(navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(function(r){ if(r) r.update(); });
+        return;
+      }
       showUpdate(m[1]);
     }).catch(function(){});
   }

@@ -567,7 +567,7 @@ function applyUI(){
 }
 applyUI();
 </script>
-<meta name="app-build" content="20261210003301">
+<meta name="app-build" content="20261210005303">
 </head>
 <body>
 <div class="loadbar" id="loadbar"></div>
@@ -4447,6 +4447,7 @@ async function logout(){
 
 /* ---------- บัญชีลูกค้า: หมดอายุ / เตือน / หน้าแอดมิน ---------- */
 const isAdmin = () => DEMO_VENDOR || !!(IS_SUPA && !SELF_HOST && !ME.staff && DB.account && DB.account.is_admin); // @admin-line
+window.PWA_SKIP_UPDATE = () => isAdmin(); // @admin-line (บัญชีผู้ขาย ไม่ต้องเห็นหน้าต่างแจ้งอัปเดต ทั้ง 4 ส่วน)
 function contactHTML(c){
   if(!c) return '';
   const lines = esc(c).replace(/(0\d{1,2}-?\d{3}-?\d{4})/g, m => `<a href="tel:${m.replace(/-/g,'')}">${m}</a>`);
