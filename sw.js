@@ -1,6 +1,6 @@
 // Service worker: ทำให้ติดตั้งเป็นแอปได้ และเปิดหน้าแอปได้เร็วขึ้น
 // ข้อมูลจริง (Supabase) ไม่ถูกเก็บในแคชเด็ดขาด
-const VERSION = 'rental-20261209114256';
+const VERSION = 'rental-20261209225811';
 const SHELL = [
   './',
   'index.html',
@@ -63,6 +63,7 @@ self.addEventListener('fetch', e => {
   if(req.method !== 'GET') return;
   const url = new URL(req.url);
   if(/supabase\.(co|in)$/.test(url.hostname)) return;   // ข้อมูลจริง: ไปที่เซิร์ฟเวอร์เสมอ
+  if(req.headers.has('range') || /\.(mp4|webm)$/i.test(url.pathname)) return;   // วิดีโอ (หน้าฟีเจอร์): ให้เบราว์เซอร์โหลดเอง ไม่เก็บแคช
   if(url.origin === location.origin){
     // ไฟล์ของแอป: เอาเวอร์ชันล่าสุดจากเน็ตก่อน (ถามเซิร์ฟเวอร์ทุกครั้ง ไม่ใช้แคชเบราว์เซอร์ 10 นาที) ถ้าออฟไลน์ใช้ที่เก็บไว้
     const fresh = req.mode === 'navigate' ? new Request(req.url, {cache: 'no-cache', credentials: 'same-origin'}) : new Request(req, {cache: 'no-cache'});

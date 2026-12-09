@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ฟีเจอร์ ระบบจัดการห้องพัก · ห้องพักรายเดือน · ห้องพักรายวัน · รายวัน + รายเดือน</title>
+<meta name="description" content="ดูฟีเจอร์และวิดีโอแนะนำระบบจัดการห้องพัก แยกตามรูปแบบห้องพัก: ห้องพักรายเดือน ห้องพักรายวัน และห้องพักรายวัน + รายเดือน ทดลองใช้ฟรีไม่ต้องสมัคร">
+<meta property="og:title" content="ฟีเจอร์ ระบบจัดการห้องพัก">
+<meta property="og:description" content="วิดีโอแนะนำ 3 รูปแบบห้องพัก: รายเดือน · รายวัน · รายวัน + รายเดือน">
+<meta property="og:image" content="icons/icon-512.png">
+<meta name="theme-color" content="#8B6A4E">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F6F0E7;--card:#fff;--ink:#3B2F25;--muted:#7A6A5B;--line:#EADFD0;--brand:#8B6A4E;--brand2:#6F523A;--soft:#EFE4D4;--ok:#5F7D4E;--okSoft:#E9F0E2}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 'Noto Sans Thai',Tahoma,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 22px;border-radius:14px;font-weight:700;text-decoration:none;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(59,47,37,.08)}
+.btn-primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn-dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn-line{background:#06C755;border-color:#06C755;color:#fff}
+nav.top{display:flex;align-items:center;gap:12px;padding:18px 0}
+.logo{display:flex;align-items:center;gap:12px;font-weight:800;font-size:19px;text-decoration:none}
+.logo img{width:46px;height:46px;border-radius:13px}
+nav.top .grow{flex:1}
+.hero{text-align:center;padding:40px 0 18px}
+.chip{display:inline-block;background:var(--soft);color:var(--brand2);border-radius:999px;padding:6px 16px;font-weight:600;font-size:14px}
+.hero h1{font-size:clamp(30px,5vw,48px);line-height:1.25;margin:16px auto 10px;max-width:860px}
+.hero h1 em{font-style:normal;color:var(--brand)}
+.hero p{color:var(--muted);max-width:720px;margin:0 auto}
+.seg{display:flex;gap:6px;justify-content:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px;width:max-content;max-width:100%;margin:26px auto 30px;position:sticky;top:10px;z-index:5;box-shadow:0 8px 24px rgba(59,47,37,.08)}
+.seg a{border-radius:13px;padding:10px 18px;font-weight:700;color:var(--muted);text-decoration:none;white-space:nowrap}
+.seg a.on{background:var(--brand);color:#fff}
+.panel{display:none}.panel.on{display:block}
+.show{display:grid;grid-template-columns:340px 1fr;gap:36px;align-items:start}
+.vid{background:#2A1F17;border-radius:28px;padding:10px;box-shadow:0 24px 60px rgba(59,47,37,.25)}
+.vid video{width:100%;aspect-ratio:9/16;border-radius:20px;display:block;background:#2A1F17}
+.info h2{font-size:clamp(26px,3.6vw,36px);line-height:1.3;margin:4px 0 6px}
+.info .aud{color:var(--muted);margin:0 0 20px}
+.feats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 24px}
+.f{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;display:flex;gap:14px}
+.f .ico{flex:none;width:42px;height:42px;border-radius:12px;background:var(--soft);color:var(--brand2);display:grid;place-items:center}
+.f .ico svg{width:22px;height:22px}
+.f h3{margin:0 0 2px;font-size:16px}
+.f p{margin:0;color:var(--muted);font-size:14px;line-height:1.55}
+.cta{display:flex;gap:10px;flex-wrap:wrap}
+.price{background:var(--okSoft);border-radius:16px;padding:12px 16px;margin:0 0 18px;font-size:15px;color:#3f5a32}
+.price b{color:#2f4a24}
+section{padding:46px 0}
+h2.t{font-size:clamp(24px,3.6vw,34px);text-align:center;margin:0 0 6px}
+p.s{text-align:center;color:var(--muted);margin:0 auto 26px;max-width:720px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+footer{color:var(--muted);font-size:14px;padding:30px 0 40px;display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
+footer a{text-decoration:none}
+@media (max-width:860px){.show{grid-template-columns:1fr}.vid{max-width:340px;margin:0 auto}.g3{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.feats,.g3{grid-template-columns:1fr}.seg a{padding:9px 10px;font-size:14px}nav.top .btn:not(.btn-dark){display:none}.logo{font-size:16px}.logo img{width:38px;height:38px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="top">
+    <a class="logo" href="sell.html"><img src="icons/icon-192.png" alt=""><span>ระบบจัดการห้องพัก</span></a>
+    <div class="grow"></div>
+    <a class="btn" href="sell.html#pricing">ดูราคา</a>
+    <a class="btn btn-dark" href="./?demo=1">ทดลองใช้ฟรี</a>
+  </nav>
+
+  <header class="hero">
+    <span class="chip">ฟีเจอร์ · วิดีโอแนะนำ</span>
+    <h1>เลือก<em>รูปแบบห้องพัก</em>ของคุณ<br>แล้วดูว่าระบบทำอะไรได้บ้าง</h1>
+    <p>แต่ละแบบแสดงเมนูเฉพาะที่ใช้จริง ใช้ได้ทุกแพ็กเกจ A · B · C</p>
+  </header>
+
+  <div class="seg" id="seg">
+    <a href="#monthly" data-m="monthly">ห้องพักรายเดือน</a>
+    <a href="#daily" data-m="daily">ห้องพักรายวัน</a>
+    <a href="#both" data-m="both">รายวัน + รายเดือน</a>
+  </div>
+
+  <div id="panels"></div>
+
+  <section>
+    <h2 class="t">ทุกรูปแบบห้องพักได้เหมือนกัน</h2>
+    <p class="s">ใช้ได้ทั้งคอมพิวเตอร์ แท็บเล็ต และมือถือ</p>
+    <div class="g3" id="common"></div>
+  </section>
+
+  <footer>
+    <span>© <span id="yr"></span> ระบบจัดการห้องพัก · Buildsflowth</span>
+    <a href="sell.html">หน้าแนะนำระบบ</a><a href="sell.html#pricing">ราคา</a><a href="install.html">วิธีติดตั้งแอป</a><a href="terms.html">ข้อตกลงการใช้งาน</a>
+    <a href="https://line.me/R/ti/p/@287yhkhu" target="_blank" rel="noopener">LINE @287yhkhu</a>
+  </footer>
+</div>
+
+<script>
+(function(){
+  var I = {
+    meter:'<path d="M12 3c3.5 4.2 6 7.4 6 10.5a6 6 0 0 1-12 0C6 10.4 8.5 7.2 12 3z"/>',
+    bill:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    qr:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>',
+    user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    cal:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
+    key:'<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/>',
+    clean:'<path d="M12 3v8M8 11h8l1 10H7z"/><path d="M10 15v3M14 15v3"/>',
+    tool:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
+    chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+    swap:'<path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/>',
+    bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/>',
+    phone:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
+    font:'<path d="M4 20 9 5l5 15M6 15h6"/><path d="M15 20l3.5-9 3.5 9M16.2 17h4.6"/>',
+    doc:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+    save:'<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>',
+    shield:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>'
+  };
+  var svg = function(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + I[k] + '</svg>'; };
+  var M = {
+    monthly:{name:'ห้องพักรายเดือน', aud:'หอพัก อพาร์ทเมนท์ แมนชั่น บ้านเช่า · ผู้เช่าอยู่เป็นเดือน จ่ายค่าเช่า + ค่าน้ำไฟทุกเดือน',
+      price:'A แบบเช่าใช้ เริ่ม <b>249.-</b>/เดือน · B ซื้อขาด Google Sheet <b>2,990.-</b> · C ซื้อขาด ระบบส่วนตัว <b>5,990.-</b>',
+      f:[['meter','จดมิเตอร์น้ำ–ไฟ','กรอกเลขทีละห้อง แนบรูปมิเตอร์ ระบบดึงเลขเดือนก่อนและคิดค่าน้ำไฟให้'],
+         ['bill','ออกบิลทั้งตึก','ค่าเช่า ค่าน้ำไฟ ค่าบริการ รวมเป็นบิลเดียว ออกทุกห้องในครั้งเดียว'],
+         ['qr','ใบแจ้งหนี้ A4 + QR รับเงิน','ใส่โลโก้ที่พัก บันทึกรูปหรือส่งเข้า LINE ผู้เช่าได้ทันที'],
+         ['user','ผู้เช่า สัญญา เงินประกัน','ประวัติผู้เช่า วันเริ่ม–สิ้นสุดสัญญา แจ้งย้ายออกและคืนเงินประกัน'],
+         ['chart','รู้ทันทีห้องไหนค้าง','รับเงินแนบสลิป สถานะบิลทุกห้องในหน้าเดียว'],
+         ['tool','แจ้งซ่อม + รายจ่าย','บันทึกงานซ่อม ค่าใช้จ่ายพร้อมใบเสร็จ ดูกำไรจริงทุกเดือน']]},
+    daily:{name:'ห้องพักรายวัน', aud:'รีสอร์ท โรงแรม โฮมสเตย์ ห้องพักรายวัน · แขกจองเป็นคืน เข้า–ออกทุกวัน',
+      price:'A แบบเช่าใช้ เริ่ม <b>299.-</b>/เดือน · B ซื้อขาด Google Sheet <b>3,490.-</b> · C ซื้อขาด ระบบส่วนตัว <b>6,990.-</b>',
+      f:[['cal','ปฏิทินห้องว่าง + ราคา','เห็นห้องว่างทุกคืน ราคาวันธรรมดา สุดสัปดาห์ และช่วงเทศกาล'],
+         ['key','จองห้อง กันจองซ้อน','ห้องไม่ว่างระบบไม่ให้จองทับ รับมัดจำตอนจองได้เลย'],
+         ['user','เช็กอิน เก็บข้อมูลแขก','ชื่อ เบอร์ เลขบัตร 4 ตัวท้าย รูปบัตรลบเองหลัง 30 วัน ตาม PDPA'],
+         ['doc','เช็กเอาต์ คืนเงินประกัน','หักค่าเสียหายตามรายการที่ตั้งไว้ สรุปยอดคืนแขกให้'],
+         ['clean','งานทำความสะอาด','ออกแล้วขึ้นรอทำความสะอาด กดเสร็จแล้วพร้อมขายต่อ'],
+         ['home','ภาพรวมวันนี้','วันนี้ใครเข้า ใครออก ห้องว่างกี่ห้อง เห็นในหน้าเดียว']]},
+    both:{name:'ห้องพักรายวัน + รายเดือน', aud:'ที่พักที่มีทั้งห้องพักรายวันและห้องพักรายเดือนในที่เดียวกัน',
+      price:'A แบบเช่าใช้ เริ่ม <b>359.-</b>/เดือน · B ซื้อขาด Google Sheet <b>3,990.-</b> · C ซื้อขาด ระบบส่วนตัว <b>7,990.-</b>',
+      f:[['swap','ห้องเดียว ตั้งได้ทั้งสองแบบ','ตั้งห้องเป็นรายวัน รายเดือน หรือทั้งสองแบบ เปลี่ยนได้ตามฤดู'],
+         ['home','ภาพรวม + ผังห้อง','แขกรายวันเข้า–ออก บิลรายเดือนค้าง ผังห้องแยกสีตามสถานะ'],
+         ['cal','ปฏิทินจองรายวัน','ห้องว่างทุกคืน จองกันซ้อน เช็กอิน–เช็กเอาต์ ทำความสะอาด'],
+         ['meter','บิลรายเดือนตามรอบ','จดมิเตอร์ คิดค่าน้ำไฟ ออกใบแจ้งหนี้พร้อม QR'],
+         ['chart','รายงานแยก รายวัน / รายเดือน / รวม','รู้ว่าห้องแบบไหนทำกำไรมากกว่า ส่งออก CSV ได้'],
+         ['tool','แจ้งซ่อม + รายจ่าย','บันทึกค่าใช้จ่ายพร้อมใบเสร็จ ดูกำไรจริงทุกเดือน']]}
+  };
+  var C = [['phone','ใช้บนมือถือได้เหมือนแอป','ติดตั้งลงหน้าจอได้ ไม่ต้องดาวน์โหลดจาก Store'],
+    ['bell','แจ้งเตือนงานที่ต้องทำ','บิลค้าง สัญญาใกล้หมด งานซ่อม รอเช็กอิน–เช็กเอาต์ รวมที่กระดิ่ง'],
+    ['doc','สรุปรายเดือน','รายรับ รายจ่าย คงเหลือของเดือนที่แล้ว ทุกวันที่ 1'],
+    ['save','สำรองข้อมูลทุกสัปดาห์','ข้อมูลของคุณปลอดภัย ไม่หาย'],
+    ['font','ตัวอักษรใหญ่ เลือกโทนสีได้','ปรับขนาดตัวอักษร 5 ระดับ โทนสี 5 แบบ'],
+    ['shield','แยกข้อมูลทุกบัญชี','เข้าระบบด้วยรหัส / PIN ข้อมูลผู้เช่าเห็นเฉพาะคุณ']];
+  var feat = function(f){ return '<div class="f"><div class="ico">' + svg(f[0]) + '</div><div><h3>' + f[1] + '</h3><p>' + f[2] + '</p></div></div>'; };
+  var LINE = 'https://line.me/R/oaMessage/@287yhkhu/?';
+  var KW = {monthly:'รายเดือน', daily:'รายวัน', both:'รายวัน+รายเดือน'};
+  document.getElementById('panels').innerHTML = Object.keys(M).map(function(k){
+    var m = M[k];
+    return '<div class="panel" id="p-' + k + '"><div class="show">' +
+      '<div class="vid"><video src="rooms-' + k + '.mp4" poster="rooms-' + k + '.jpg" controls playsinline preload="none"></video></div>' +
+      '<div class="info"><span class="chip">' + m.name + '</span><h2>ระบบจัดการ' + m.name + '</h2><p class="aud">' + m.aud + '</p>' +
+      '<div class="feats">' + m.f.map(feat).join('') + '</div>' +
+      '<div class="price">' + m.price + '</div>' +
+      '<div class="cta"><a class="btn btn-dark" href="./?demo=1&amp;mode=' + k + '">ทดลองใช้' + m.name + ' ฟรี</a>' +
+      '<a class="btn" href="sell.html#pricing">ดูแพ็กเกจทั้งหมด</a>' +
+      '<a class="btn btn-line" href="' + LINE + encodeURIComponent('สนใจ A ' + KW[k]) + '" target="_blank" rel="noopener">ทัก LINE</a></div></div>' +
+      '</div></div>';
+  }).join('');
+  document.getElementById('common').innerHTML = C.map(feat).join('');
+  document.getElementById('yr').textContent = new Date().getFullYear() + 543;
+  function show(){
+    var k = (location.hash || '').slice(1); if(!M[k]) k = 'monthly';
+    Array.prototype.forEach.call(document.querySelectorAll('.panel'), function(p){
+      var on = p.id === 'p-' + k; p.classList.toggle('on', on);
+      if(!on){ var v = p.querySelector('video'); if(v && !v.paused) v.pause(); }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#seg a'), function(a){ a.classList.toggle('on', a.dataset.m === k); });
+  }
+  window.addEventListener('hashchange', function(){ show(); var s = document.getElementById('seg'); window.scrollTo({top: s.offsetTop - 10, behavior:'smooth'}); });
+  show();
+})();
+</script>
+</body>
+</html>
