@@ -262,7 +262,7 @@ footer a:hover{color:var(--brand)}
   var KW = {monthly:'รายเดือน', daily:'รายวัน', both:'รายวัน+รายเดือน'}; // ข้อความส่ง LINE = คีย์เวิร์ดตอบกลับอัตโนมัติ (ไม่เกิน 30 ตัวอักษร)
   var OKW = {monthly:'รายเดือน', daily:'รายวัน', both:'ทั้งสองแบบ'}; // ปุ่มสั่งซื้อแต่ละราคา: "สั่งซื้อ A <รูปแบบ> <ระยะเวลา>" = คีย์เวิร์ด LINE
   // โปรโมชัน (ร้านตั้งในหน้าผู้ขายระบบ → ลูกค้า → โปรโมชัน · ค่าตั้งต้น = โปรรุ่นแรก)
-  var PROMOS = [{id:'founder', name:'ผู้ใช้รุ่นแรก ซื้อ 1 แถม 2', tag:'รุ่นแรก', months:3, pay:{monthly:249, daily:299, both:359}, limit:10, until:'2027-01-31', renew:true, active:true}];
+  var PROMOS = [{id:'founder', name:'ผู้ใช้รุ่นแรก ซื้อ 1 แถม 2', tag:'รุ่นแรก', months:3, pay:{monthly:249, daily:299, both:359}, limit:10, until:'', renew:true, active:true}];
   var LINE = 'https://line.me/R/oaMessage/@287yhkhu/?';
   var mode = 'both';
   var fmt = function(v){ return Number(v).toLocaleString('th-TH'); };
@@ -294,7 +294,7 @@ footer a:hover{color:var(--brand)}
       var dt = x.until ? new Date(x.until + 'T00:00:00') : null;
       var until = dt ? dt.getDate() + ' ' + ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][dt.getMonth()] + ' ' + (dt.getFullYear() + 543) : '';
       var cond = [founder ? 'ร้านตั้งค่าห้องและผู้เช่าให้ฟรี' : '', x.renew ? 'ต่ออายุลด 20% ทุกครั้ง (ต่อก่อนหมดอายุ)' : '',
-        (until ? 'หมดเขต ' + until : '') + (until && +x.limit ? ' หรือครบ ' + x.limit + ' ท่าน' : !until && +x.limit ? 'จำกัด ' + x.limit + ' ท่าน' : ''), '1 สิทธิ์ต่อที่พัก'].filter(Boolean).join(' · ');
+        (until ? 'หมดเขต ' + until : '') + (until && +x.limit ? ' หรือครบ ' + x.limit + ' ท่าน' : !until && +x.limit ? 'เฉพาะ ' + x.limit + ' ท่านแรก' : ''), '1 สิทธิ์ต่อที่พัก'].filter(Boolean).join(' · ');
       var msg = founder ? 'สนใจโปรรุ่นแรก ' + KW[mode] : ('สนใจโปร' + x.name).slice(0, 21) + ' ' + KW[mode];
       return '<div class="card promo"><div><span class="chip">โปรโมชัน' + (+x.limit ? ' · ' + x.limit + ' ท่านเท่านั้น' : '') + '</span><h3>' + esc(x.name) + '</h3>' +
         '<p>แพ็กเกจ A (' + NAME[mode] + ') จ่าย ฿' + fmt(pay) + ' ใช้ได้ ' + mo + ' เดือน · ' + cond + '</p>' +

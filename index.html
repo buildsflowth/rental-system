@@ -4362,7 +4362,7 @@ const FOUNDER_PRICE = {
   both:   {'1':289, '3':799, '6':1399, '12':2599}};
 // โปรโมชันแพ็กเกจ A (ผู้ขายเพิ่ม/แก้/ลบ/จำกัดจำนวนได้ในแท็บ ลูกค้า · เก็บใน app_config 'promos')
 // ลูกค้าที่ใช้โปร = หมายเหตุลูกค้ามีคำของโปร (tag) · renew = ต่ออายุใช้ราคารุ่นแรก (ลด 20%)
-const PROMO_DEFAULT = JSON.stringify([{id:'founder', name:'ผู้ใช้รุ่นแรก ซื้อ 1 แถม 2', tag:'รุ่นแรก', months:3, pay:{monthly:249, daily:299, both:359}, limit:10, until:'2027-01-31', renew:true, active:true}]);
+const PROMO_DEFAULT = JSON.stringify([{id:'founder', name:'ผู้ใช้รุ่นแรก ซื้อ 1 แถม 2', tag:'รุ่นแรก', months:3, pay:{monthly:249, daily:299, both:359}, limit:10, until:'', renew:true, active:true}]);
 let PROMOS = JSON.parse(PROMO_DEFAULT);
 const hasTag = (u, t) => !!t && String((u && u.note) || '').includes(t);
 const isFounder = u => /รุ่นแรก/.test((u && u.note) || '') || PROMOS.some(p => p.renew && hasTag(u, p.tag));
