@@ -567,7 +567,7 @@ function applyUI(){
 }
 applyUI();
 </script>
-<meta name="app-build" content="20261209232816">
+<meta name="app-build" content="20261210003301">
 </head>
 <body>
 <div class="loadbar" id="loadbar"></div>
@@ -1279,6 +1279,8 @@ let Supa = (() => {
         DAILY_ON ? all('stays') : Promise.resolve([]),
         client().from('announcements').select('*').order('created_at', {ascending:false}).limit(20)]);
       const p = pub(s);
+      // ยังไม่เคยตั้งชื่อระบบ: ใช้ชื่อที่พักที่ผู้ขายใส่ตอนเปิดบัญชี (เจ้าของแก้ได้ที่ขั้นตอน "ตั้งชื่อระบบ")
+      if(!mine && account.display_name && (!s.systemName || s.systemName === DEF.systemName)) p.systemName = account.display_name;
       [p.qrImage, p.signImage, p.logoImage] = await Promise.all([download(s.qrPath), download(s.signPath), download(s.logoPath)]);
       logoP = s.logoPath || '';
       return {settings:p, rooms, tenants, bills, expenses, repairs, stays, account, contact, vendorCfg, anns: ann.error ? [] : (ann.data || [])};
@@ -5476,7 +5478,7 @@ async function saveCustomer(id){
 }
 function credText(email, pw, exp){
   const link = location.href.split('#')[0].split('?')[0];
-  return `ระบบ: ${S().systemName || 'ระบบจัดการห้องพัก'}\nลิงก์เข้าใช้งาน: ${link}\nอีเมล: ${email}\nรหัสผ่าน: ${pw}\n${exp ? 'ใช้งานได้ถึง: ' + dateTH(exp) : 'ไม่มีวันหมดอายุ'}\n(แนะนำให้เปลี่ยนรหัสผ่านที่เมนู ตั้งค่าระบบ → บัญชีผู้ใช้)`;
+  return `ระบบ: เจ้าของห้องพัก\nลิงก์เข้าใช้งาน: ${link}\nอีเมล: ${email}\nรหัสผ่าน: ${pw}\n${exp ? 'ใช้งานได้ถึง: ' + dateTH(exp) : 'ไม่มีวันหมดอายุ'}\n(แนะนำให้เปลี่ยนรหัสผ่านที่เมนู ตั้งค่าระบบ → บัญชีผู้ใช้)`;
 }
 function showCredentials(email, pw, exp, sale){
   const t = credText(email, pw, exp);
