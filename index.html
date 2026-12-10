@@ -567,7 +567,7 @@ function applyUI(){
 }
 applyUI();
 </script>
-<meta name="app-build" content="20261210013207">
+<meta name="app-build" content="20261211015640">
 </head>
 <body>
 <div class="loadbar" id="loadbar"></div>
@@ -763,8 +763,10 @@ const VENDOR = {name:'Buildsflowth', line:'@287yhkhu', url:'https://line.me/R/ti
 const DEMO = !IS_GAS && /[?&]demo(=|&|$)/.test(location.search);   // ?demo = ทดลองใช้ (ข้อมูลตัวอย่างในเครื่อง ไม่ต้องล็อกอิน)
 const IS_SUPA = !IS_GAS && !DEMO && !!(SUPA_CFG && SUPA_CFG.url && SUPA_CFG.key);
 const LIVE = IS_GAS || IS_SUPA;                           // ใช้งานจริง (ไม่ใช่โหมดทดลอง)
-// ผู้ดูแลหอพัก + แจ้งเตือนในแอป: เฉพาะแพ็กเกจ A (แบบเช่าใช้)
-const STAFF_ON = IS_SUPA && !SELF_HOST;
+// ผู้ดูแลหอพัก (2 คน): ทุกแพ็กเกจที่ใช้งานจริง A/B/C (โหมดทดลองไม่มี)
+const STAFF_ON = LIVE;
+// แจ้งเตือนจากเซิร์ฟเวอร์ (เด้งทันที/Push/อัปเดตหน้าจอสด/สรุปประจำวัน): เฉพาะแพ็กเกจ A · B/C ใช้แจ้งเตือนที่คำนวณในเครื่อง
+const SRV_ON = IS_SUPA && !SELF_HOST;
 // ห้องพักรายวัน: ทุกแพ็กเกจ (A แบบเช่าใช้ · B Google Sheet · C ระบบส่วนตัว) + โหมดทดลอง
 let DAILY_ON = true;
 // รูปแบบการเช่าที่ผู้ขายกำหนดให้ลูกค้า: both = รายวัน + รายเดือน · daily = รายวันอย่างเดียว · monthly = รายเดือนอย่างเดียว
@@ -789,7 +791,7 @@ function api(fn, ...args){
   if(IS_GAS){
     // Apps Script ส่งกลับแค่ข้อความ: แปลงรหัสชนกัน (จองซ้อน) ให้หน้าจอแจ้งแบบเดียวกับแพ็กเกจอื่น
     return new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(e => {
-      const m = (e && e.message) || String(e), err = e instanceof Error ? e : new Error(m), c = m.match(/\b(DUP_STAY)\b/);
+      const m = (e && e.message) || String(e), err = e instanceof Error ? e : new Error(m), c = m.match(/\b(DUP_STAY|NOPERM)\b/);
       if(c) err.code = c[1]; rej(err); })['api'+fn](...args));
   }
   if(IS_SUPA) return Supa['api'+fn](...args);
@@ -1196,12 +1198,18 @@ let Supa = (() => {
     get ownerId(){ return ownerId || uid; },
     // ผู้ดูแลหอ: ตรวจเบอร์โทร/ชื่อผู้ใช้ + PIN ที่เซิร์ฟเวอร์ แล้วเข้าระบบด้วยบัญชีภายในที่ได้กลับมา
     async staffLogin(login, pin){
-      const d = await invokeFn('staff-login', {login, pin});
+      // แพ็กเกจ C: ตรวจ PIN ที่ฐานข้อมูลของลูกค้าเอง (setup.sql: staff_login) · A: edge function ของร้าน
+      const d = SELF_HOST ? chk(await client().rpc('staff_login', {p_login:login, p_pin:pin})) : await invokeFn('staff-login', {login, pin});
+      if(d && d.error) throw new Error({BAD_LOGIN:'เบอร์โทร/ชื่อผู้ใช้ หรือ PIN ไม่ถูกต้อง', STAFF_OFF:'บัญชีผู้ดูแลนี้ถูกระงับ กรุณาติดต่อเจ้าของหอ',
+        STAFF_WAIT:'ใส่ PIN ผิดหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่'}[d.error] || d.error);
       const r = await client().auth.signInWithPassword({email:d.email, password:d.password});
       if(r.error) throw r.error;
       await session(); return true;
     },
-    staffAdmin(action, data){ return invokeFn('staff-admin', Object.assign({action}, data || {})); },
+    async staffAdmin(action, data){
+      if(SELF_HOST) return chk(await client().rpc('staff_admin', {p_action:action, p_data:data || {}}));
+      return invokeFn('staff-admin', Object.assign({action}, data || {}));
+    },
     // ---------- แจ้งเตือน ----------
     async notifs(){
       const since = new Date(Date.now() - 30 * 864e5).toISOString();
@@ -1245,7 +1253,16 @@ let Supa = (() => {
     async apiGetAll(){
       if(!(await session())) return {locked:true, systemName:''};
       if(SELF_HOST){
-        if(PHOTO_KEEP_MONTHS) await cleanupOldPhotos(PHOTO_KEEP_MONTHS);
+        // ผู้ดูแลหอ (setup.sql เวอร์ชัน 1.4): ตารางยังไม่มี = ยังไม่ได้รัน setup.sql ใหม่ ใช้ได้แบบเจ้าของคนเดียวตามเดิม
+        const stRes = await client().from('staff').select('user_id,owner_id,display_name,phone,username,active,can_expenses,can_reports,can_discount,locked_until,created_at').order('created_at');
+        const staffRows = stRes.error ? [] : (stRes.data || []);
+        const mine = staffRows.find(s => s.user_id === uid);
+        if(!mine && /@staff\.invalid$/.test(email)){ await client().auth.signOut(); return {locked:true, staffOff:true, systemName:''}; }
+        ownerId = mine ? mine.owner_id : uid;
+        ME = {staff:!!mine, uid, ownerId, name: mine ? mine.display_name : 'เจ้าของหอ', canExp: mine ? !!mine.can_expenses : true, canRep: mine ? !!mine.can_reports : true,
+          canDisc: mine ? !!mine.can_discount : true, login: mine ? (mine.phone || mine.username || '') : ''};
+        setStaffList(mine ? [] : staffRows);
+        if(PHOTO_KEEP_MONTHS && !mine) await cleanupOldPhotos(PHOTO_KEEP_MONTHS);
         const [s, rooms, tenants, bills, expenses, repairs, stays] = await Promise.all([getSettings(), all('rooms'), all('tenants'), all('bills'), all('expenses'), all('repairs'), all('stays')]);
         const p = pub(s);
         [p.qrImage, p.signImage, p.logoImage] = await Promise.all([download(s.qrPath), download(s.signPath), download(s.logoPath)]);
@@ -2944,7 +2961,7 @@ VIEWS.settings =() => { if(ME.staff) return staffAccountView(); const s = S(); r
   <div class="grid g2" style="align-items:start">
     ${staffCard()}
     ${dailySettingsCard()}
-    ${STAFF_ON ? `<div class="card"><h3>🔔 แจ้งเตือน</h3><p class="sm muted" style="margin-top:0">กล่องข้อความเด้ง เสียง และแจ้งเตือนเมื่อปิดแอป เมื่อผู้ดูแลออกบิล รับเงิน ดูแลผู้เช่า หรืองานซ่อม</p>
+    ${SRV_ON ? `<div class="card"><h3>🔔 แจ้งเตือน</h3><p class="sm muted" style="margin-top:0">กล่องข้อความเด้ง เสียง และแจ้งเตือนเมื่อปิดแอป เมื่อผู้ดูแลออกบิล รับเงิน ดูแลผู้เช่า หรืองานซ่อม</p>
       <button class="btn" onclick="openNotifSettings()">${ic('settings')}ตั้งค่าแจ้งเตือน</button></div>` : ''}
     ${SELF_HOST ? `<div class="card"><h3>${ic('lock')}รหัส PIN เข้าระบบ</h3>
       <p class="sm muted" style="margin-top:0">เข้าระบบด้วย PIN 6 หลัก ระบบส่วนตัวของคุณ ไม่มีวันหมดอายุ</p>
@@ -2953,7 +2970,7 @@ VIEWS.settings =() => { if(ME.staff) return staffAccountView(); const s = S(); r
         ${SELF_HOST ? '<br>ระบบส่วนตัวของคุณ ไม่มีวันหมดอายุ' : DB.account ? '<br>' + (DB.account.is_admin ? 'สถานะ: <b>ผู้ดูแลระบบ</b>' : DB.account.expires_at ? 'ใช้งานได้ถึง <b>' + dateTH(DB.account.expires_at) + '</b>' : 'ไม่มีวันหมดอายุ') : ''}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="changePassword()">เปลี่ยนรหัสผ่าน</button><button class="btn btn-danger" onclick="logout()">ออกจากระบบ</button></div></div>` : `<div class="card"><h3>${ic('lock')}รหัส PIN เข้าระบบ</h3>
       <p class="sm muted" style="margin-top:0">${s.hasPin ? 'เปิดใช้งาน PIN อยู่ ผู้ที่เปิดลิงก์ต้องใส่ PIN ก่อนเข้าระบบ' : 'ยังไม่ได้ตั้ง PIN — แนะนำให้ตั้งหากเผยแพร่เว็บแอปแบบ "ทุกคน"'}</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="setPin()">${s.hasPin?'เปลี่ยน PIN':'ตั้ง PIN'}</button>${s.hasPin?`<button class="btn btn-danger" onclick="clearPin()">ปิดการใช้ PIN</button>`:''}</div></div>`}
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="setPin()">${s.hasPin?'เปลี่ยน PIN':'ตั้ง PIN'}</button>${s.hasPin?`<button class="btn btn-danger" onclick="clearPin()">ปิดการใช้ PIN</button><button class="btn" onclick="logout()">ออกจากระบบ</button>`:''}</div></div>`}
     <div class="card"><h3>${ic('download')}สำรองข้อมูล</h3>
       <p class="sm muted" style="margin-top:0">${IS_GAS ? 'ข้อมูลทั้งหมดถูกเก็บใน Google Sheet ของคุณ สามารถดาวน์โหลดสำเนาเป็นไฟล์ JSON ได้' : IS_SUPA ? 'ข้อมูลทั้งหมดถูกเก็บในฐานข้อมูล Supabase ของคุณ สามารถดาวน์โหลดสำเนาเป็นไฟล์ JSON ได้' : 'โหมดทดลอง: ข้อมูลอยู่ในเบราว์เซอร์นี้เท่านั้น'}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="backupJSON()">${ic('download')}ดาวน์โหลดข้อมูล (JSON)</button>${!LIVE?`<button class="btn btn-danger" onclick="resetDemo()">รีเซ็ตข้อมูลทดลอง</button>`:''}</div>
@@ -2999,14 +3016,14 @@ async function savePin(){
   if(o.p1 !== o.p2) return toast('PIN ไม่ตรงกัน', 'bad');
   try { await saveSettings({newPin:o.p1}); PIN = o.p1; try { sessionStorage.setItem('rent_pin', PIN); } catch(e){} toast('ตั้ง PIN แล้ว'); closeModal(); render(); } catch(e){}
 }
-async function clearPin(){ if(!await confirmBox('ปิดการใช้ PIN? ทุกคนที่มีลิงก์จะเข้าระบบได้ทันที')) return; try { await saveSettings({newPin:''}); toast('ปิด PIN แล้ว'); render(); } catch(e){} }
+async function clearPin(){ if(STAFF.length) return toast('มีผู้ดูแลหออยู่ ต้องใช้ PIN ต่อ (ลบผู้ดูแลก่อนถ้าต้องการปิด PIN)', 'bad'); if(!await confirmBox('ปิดการใช้ PIN? ทุกคนที่มีลิงก์จะเข้าระบบได้ทันที')) return; try { await saveSettings({newPin:''}); toast('ปิด PIN แล้ว'); render(); } catch(e){} }
 function backupJSON(){
   if(HOSTED) return toast('การดาวน์โหลดไฟล์ใช้ได้ในเวอร์ชันติดตั้งจริง');
   const d = JSON.stringify({exportedAt:new Date().toISOString(), settings:Object.assign({}, DB.settings, {qrImage:undefined, signImage:undefined, logoImage:undefined}), rooms:DB.rooms, tenants:DB.tenants, bills:DB.bills, expenses:DB.expenses, repairs:DB.repairs, stays:DB.stays}, null, 2);
   const url = URL.createObjectURL(new Blob([d], {type:'application/json'})), a = document.createElement('a');
   a.href = url; a.download = 'rental-backup-' + todayStr() + '.json'; document.body.appendChild(a); a.click(); a.remove();
   try { localStorage.setItem(BACKUP_AT_KEY, new Date().toISOString()); } catch(e){}
-  if(!STAFF_ON) loadLocalNotifs(false);
+  if(!SRV_ON) loadLocalNotifs(false);
 }
 /* ---------- อีเมลสรุปรายเดือน (B: Gmail เจ้าของ Sheet · C: Resend ของลูกค้า + ส่งไฟล์สำรองทุก 7 วัน) ---------- */
 const MAIL = {st:null, loaded:false};
@@ -3863,12 +3880,12 @@ function applyRole(){
   if($('#brandLogo')) $('#brandLogo').title = canEditLogo() ? 'เปลี่ยนรูปโปรไฟล์ที่พัก' : '';
   const st = PAGES.find(p => p.id === 'settings'); if(st) st.label = ME.staff ? 'บัญชีของฉัน' : 'ตั้งค่าระบบ';
   if(!pageAllowed(cur)) cur = homePage();
-  $('#bellBtn').classList.toggle('hide', !(STAFF_ON && ME.uid));
+  $('#bellBtn').classList.toggle('hide', SRV_ON ? !ME.uid : !!ME.staff);   // B/C: ผู้ดูแลไม่มีกระดิ่ง (สรุปมียอดเงิน)
 }
 // ชื่อคนที่บันทึก/แก้ไขรายการ
 function personName(id){
   if(!id || !STAFF_ON) return '';
-  if(id === Supa.ownerId) return S().ownerName ? String(S().ownerName).trim() : 'เจ้าของหอ';
+  if(id === (ME.ownerId || (Supa && Supa.ownerId)) || id === 'owner') return S().ownerName ? String(S().ownerName).trim() : 'เจ้าของหอ';
   if(id === ME.uid && ME.staff) return ME.name;
   const s = STAFF.find(x => x.id === id); return s ? s.name : 'ผู้ดูแล (ลบแล้ว)';
 }
@@ -3929,10 +3946,12 @@ function staffCard(){
         <div class="s">${[s.phone && 'เบอร์ <b>' + esc(s.phone) + '</b>', s.username && 'ชื่อผู้ใช้ <b>' + esc(s.username) + '</b>'].filter(Boolean).join(' · ')}</div>
         <div class="s">${['ดูรายงานยอดเงิน', 'บันทึกรายจ่าย', 'ลดราคารายวัน'].filter((x, i) => i === 2 ? DAILY_ON && s.canDisc : i ? s.canExp : s.canRep).join(' · ') || 'สิทธิ์พื้นฐาน'}</div></div>
       <div class="acts"><button class="btn btn-sm" onclick="openStaffPin('${s.id}')">${ic('lock')}รีเซ็ต PIN</button><button class="btn-icon" title="แก้ไข" onclick="openStaffForm('${s.id}')">${ic('edit')}</button></div></div>`; }).join('');
+  const needPin = IS_GAS && !S().hasPin;   // แพ็กเกจ B: ต้องตั้ง PIN เจ้าของหอก่อน (ไม่งั้นใครมีลิงก์ก็เข้าเป็นเจ้าของได้)
   return `<div class="card" style="grid-column:1/-1"><h3>${ic('users')}ผู้ดูแลหอพัก (${STAFF.length}/${MAX_STAFF})</h3>
-    <p class="sm muted" style="margin-top:0">ให้ผู้ดูแลช่วยจดมิเตอร์ ออกบิล รับเงิน ดูแลผู้เช่าและงานซ่อม โดยไม่ต้องบอกรหัสของคุณ · เข้าระบบด้วยเบอร์โทรหรือชื่อผู้ใช้ + PIN 6 หลัก · ผู้ดูแลลบข้อมูลและแก้การตั้งค่าไม่ได้</p>
+    <p class="sm muted" style="margin-top:0">ให้ผู้ดูแลช่วยจดมิเตอร์ ออกบิล รับเงิน ดูแลผู้เช่าและงานซ่อม โดยไม่ต้องบอกรหัสของคุณ · เข้าระบบด้วยเบอร์โทรหรือชื่อผู้ใช้ + PIN 6 หลัก${SRV_ON ? '' : ' (หน้าเข้าระบบ กด "ผู้ดูแลหอพัก เข้าระบบที่นี่")'} · ผู้ดูแลลบข้อมูลและแก้การตั้งค่าไม่ได้</p>
     ${rows ? `<div class="list">${rows}</div>` : ''}
-    ${STAFF.length < MAX_STAFF ? `<button class="btn btn-primary" style="margin-top:10px" onclick="openStaffForm()">${ic('plus')}เพิ่มผู้ดูแล</button>` : `<p class="hint" style="margin-bottom:0">ครบ ${MAX_STAFF} คนแล้ว ลบคนเดิมก่อนถ้าต้องการเพิ่มคนใหม่</p>`}</div>`;
+    ${needPin ? `<p class="hint" style="margin-bottom:0">⚠️ ตั้ง PIN ของเจ้าของหอก่อน (การ์ด "รหัส PIN เข้าระบบ") แล้วจึงเพิ่มผู้ดูแลได้</p>`
+      : STAFF.length < MAX_STAFF ? `<button class="btn btn-primary" style="margin-top:10px" onclick="openStaffForm()">${ic('plus')}เพิ่มผู้ดูแล</button>` : `<p class="hint" style="margin-bottom:0">ครบ ${MAX_STAFF} คนแล้ว ลบคนเดิมก่อนถ้าต้องการเพิ่มคนใหม่</p>`}</div>`;
 }
 function setStaffList(list){
   STAFF = (list || []).map(s => ({id:s.user_id, name:s.display_name, phone:s.phone || '', username:s.username || '', active:s.active,
@@ -3970,7 +3989,7 @@ function openStaffForm(id){
 }
 async function staffCall(btn, action, data){
   if(btn) btn.disabled = true; busy(true);
-  try { const r = await Supa.staffAdmin(action, data); if(r && r.staff) setStaffList(r.staff); return r; }
+  try { const r = IS_GAS ? await api('Staff', action, data) : await Supa.staffAdmin(action, data); if(r && r.staff) setStaffList(r.staff); return r; }
   catch(e){ toast(e.message || String(e), 'bad'); throw e; }
   finally { busy(false); if(btn) btn.disabled = false; }
 }
@@ -3994,8 +4013,9 @@ async function saveStaff(id){
   } catch(e){}
 }
 function staffCredText(name, login, pin){
-  const url = location.origin + location.pathname;
-  return `ข้อมูลเข้าระบบผู้ดูแลหอ (${S().systemName || 'ระบบจัดการห้องพัก'})\nสำหรับ: ${name}\nลิงก์: ${url}\nเบอร์โทร/ชื่อผู้ใช้: ${login}\nPIN: ${pin}\n\nติดตั้งเป็นแอปบนมือถือได้ เพื่อรับแจ้งเตือน`;
+  const url = IS_GAS ? (S().appUrl || 'ลิงก์ระบบเดียวกับของเจ้าของหอ') : location.origin + location.pathname;
+  return `ข้อมูลเข้าระบบผู้ดูแลหอ (${S().systemName || 'ระบบจัดการห้องพัก'})\nสำหรับ: ${name}\nลิงก์: ${url}\nเบอร์โทร/ชื่อผู้ใช้: ${login}\nPIN: ${pin}\n\n`
+    + (SRV_ON ? 'ติดตั้งเป็นแอปบนมือถือได้ เพื่อรับแจ้งเตือน' : 'วิธีเข้า: เปิดลิงก์ → กด "ผู้ดูแลหอพัก เข้าระบบที่นี่" → ใส่เบอร์โทร/ชื่อผู้ใช้ และ PIN');
 }
 function showStaffCred(name, login, pin){
   const t = staffCredText(name, login, pin);
@@ -4029,7 +4049,7 @@ function staffAccountView(){
   return `<div class="stack"><div class="card"><h3>${ic('users')}บัญชีของฉัน</h3>
     <p style="margin-top:0">${esc(ME.name)} · ผู้ดูแลหอ <b>${esc(S().systemName || '')}</b><br><span class="sm muted">เข้าระบบด้วย ${esc(ME.login)} · ลืม PIN หรือต้องการเปลี่ยน PIN ให้ติดต่อเจ้าของหอ</span></p>
     <div class="sm muted" style="margin-bottom:12px">ทำได้: จดมิเตอร์ ออกบิล รับเงิน ผู้เช่า แจ้งซ่อม${ME.canRep ? ' · ดูรายงาน' : ''}${ME.canExp ? ' · รายจ่าย' : ''}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="openNotifSettings()">${ic('settings')}ตั้งค่าแจ้งเตือน</button><button class="btn btn-danger" onclick="logout()">ออกจากระบบ</button></div></div>${uiCard()}</div>`;
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${SRV_ON ? `<button class="btn" onclick="openNotifSettings()">${ic('settings')}ตั้งค่าแจ้งเตือน</button>` : ''}<button class="btn btn-danger" onclick="logout()">ออกจากระบบ</button></div></div>${uiCard()}</div>`;
 }
 // การ์ด "การแสดงผล": ขนาดตัวอักษร 5 ระดับ + โทนสี 5 แบบ (จำไว้ในเครื่องนี้ ไม่กระทบผู้ใช้คนอื่น)
 function uiCard(){
@@ -4067,7 +4087,7 @@ function renderBell(){
 }
 function upsertNotif(x){ const i = NT.list.findIndex(y => y.id === x.id); if(i > -1) NT.list[i] = x; else NT.list.unshift(x); NT.list.sort((a, b) => b.updated_at.localeCompare(a.updated_at)); }
 async function loadNotifs(){
-  if(!STAFF_ON) return;
+  if(!SRV_ON) return;
   const d = await Supa.notifs();
   NT.list = d.list; NT.seenAt = d.seenAt; NT.ready = true;
   d.list.forEach(x => NT.shown[x.id] = x.cnt);
@@ -4150,9 +4170,9 @@ async function openNotifs(){
     body: items.length ? `<div class="list ntf-list">${items.map(x => `<div class="row ${!seen || x.updated_at > seen ? 'unread' : ''}" onclick="closeModal();followLink('${esc(x.link || '')}')">
         <div class="ni">${NTF_ICON[x.kind] || '🔔'}</div>
         <div class="main"><div class="t">${esc(x.title)}</div>${x.body ? `<div class="s">${esc(x.body)}</div>` : ''}<div class="s">${x.when || timeAgo(x.updated_at)}</div></div></div>`).join('')}</div>`
-      : emptyBox('check', STAFF_ON ? 'ยังไม่มีแจ้งเตือนใน 30 วันที่ผ่านมา' : 'วันนี้ไม่มีเรื่องที่ต้องดูแล'),
-    foot:`${STAFF_ON ? `<button class="btn" onclick="openNotifSettings()">${ic('settings')}ตั้งค่าแจ้งเตือน</button>` : ''}<div style="flex:1"></div><button class="btn btn-primary" onclick="closeModal()">ปิด</button>`});
-  if(!STAFF_ON){ NT.seenAt = new Date().toISOString(); try { localStorage.setItem(NT_LOCAL_KEY, NT.seenAt); } catch(e){} renderBell(); return; }
+      : emptyBox('check', SRV_ON ? 'ยังไม่มีแจ้งเตือนใน 30 วันที่ผ่านมา' : 'วันนี้ไม่มีเรื่องที่ต้องดูแล'),
+    foot:`${SRV_ON ? `<button class="btn" onclick="openNotifSettings()">${ic('settings')}ตั้งค่าแจ้งเตือน</button>` : ''}<div style="flex:1"></div><button class="btn btn-primary" onclick="closeModal()">ปิด</button>`});
+  if(!SRV_ON){ NT.seenAt = new Date().toISOString(); try { localStorage.setItem(NT_LOCAL_KEY, NT.seenAt); } catch(e){} renderBell(); return; }
   if(unreadN()){ try { NT.seenAt = await Supa.markSeen(); renderBell(); } catch(e){} }
 }
 
@@ -4209,7 +4229,7 @@ function localNotifs(){
   return out;
 }
 function loadLocalNotifs(pop){
-  if(STAFF_ON || ME.staff) return;
+  if(SRV_ON || ME.staff) return;
   NT.list = localNotifs(); NT.ready = true;
   try { NT.seenAt = localStorage.getItem(NT_LOCAL_KEY) || ''; } catch(e){ NT.seenAt = ''; }
   $('#bellBtn').classList.remove('hide');
@@ -4326,7 +4346,7 @@ if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('messa
 /* ---------- อัปเดตหน้าจอสด: เห็นรายการที่คนอื่นเพิ่งบันทึกทันที ---------- */
 let LIVE_DIRTY = false, LIVE_T = null;
 function startLive(){
-  if(!STAFF_ON) return;
+  if(!SRV_ON) return;
   Supa.live((sheet, rec, delId) => {
     const k = KEY[sheet];
     if(delId) DB[k] = DB[k].filter(x => x.id !== delId);
@@ -4370,6 +4390,15 @@ function showLock(name){
     $('#lock .muted').textContent = 'ใส่ PIN 6 หลักเพื่อเข้าระบบ';
     $('#lock .btn-primary').insertAdjacentHTML('afterend', '<div class="muted sm pin-hint" style="margin-top:10px">ลืม PIN: ติดต่อผู้ติดตั้งระบบ</div>');
   }
+  // แพ็กเกจ B/C: ปุ่มสลับไปเข้าระบบแบบผู้ดูแลหอ (เบอร์โทร/ชื่อผู้ใช้ + PIN 6 หลัก) · จำไว้ในเครื่องนี้
+  if(STAFF_ON && !SRV_ON && !$('#lockStaffBtn')){
+    ($('#pinInput').closest('.pw-wrap') || $('#pinInput')).insertAdjacentHTML('beforebegin', `<input id="staffLoginIn" class="hide" type="text" autocomplete="username" autocapitalize="off" spellcheck="false"
+      placeholder="เบอร์โทร / ชื่อผู้ใช้ ของผู้ดูแล" style="letter-spacing:normal;font-size:16px;text-align:left;margin:14px 0 0" onkeydown="if(event.key==='Enter')$('#pinInput').focus()">`);
+    $('#lock .btn-primary').insertAdjacentHTML('afterend', `<button class="btn btn-block btn-sm" id="lockStaffBtn" style="margin-top:8px" onclick="toggleStaffLock()">ผู้ดูแลหอพัก เข้าระบบที่นี่</button>`);
+    let st = '', lg = ''; try { st = localStorage.getItem('rent_lock_staff') || ''; lg = localStorage.getItem('rent_staff_login') || ''; } catch(e){}
+    $('#staffLoginIn').value = lg;
+    if(st) setTimeout(() => toggleStaffLock(true), 0);
+  }
   if(IS_SUPA && !SELF_HOST && !$('#loginEmail')){
     ($('#pinInput').closest('.pw-wrap') || $('#pinInput')).outerHTML = `<input id="loginEmail" type="${STAFF_ON ? 'text' : 'email'}" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="${STAFF_ON ? 'อีเมล / เบอร์โทร / ชื่อผู้ใช้' : 'อีเมล'}" style="letter-spacing:normal;font-size:16px;text-align:left;margin:14px 0 8px" ${STAFF_ON ? 'oninput="loginModeSync()"' : ''} onkeydown="if(event.key==='Enter')$('#loginPass').focus()">
       <input id="loginPass" type="password" autocomplete="current-password" placeholder="รหัสผ่าน" style="letter-spacing:normal;font-size:16px;text-align:left;margin:0 0 14px" onkeydown="if(event.key==='Enter')unlock()">`;
@@ -4391,7 +4420,31 @@ function loginModeSync(){
   p.maxLength = st ? 6 : 524288;
   p.autocomplete = st ? 'off' : 'current-password';
 }
+let LOCK_STAFF = false;
+function toggleStaffLock(on){
+  LOCK_STAFF = on === undefined ? !LOCK_STAFF : !!on;
+  const li = $('#staffLoginIn'); if(!li) return;
+  li.classList.toggle('hide', !LOCK_STAFF);
+  $('#lockStaffBtn').textContent = LOCK_STAFF ? 'เจ้าของหอ เข้าระบบด้วย PIN ของระบบ' : 'ผู้ดูแลหอพัก เข้าระบบที่นี่';
+  $('#lock .muted').textContent = LOCK_STAFF ? 'ผู้ดูแลหอ: ใส่เบอร์โทรหรือชื่อผู้ใช้ + PIN 6 หลัก' : SELF_HOST ? 'ใส่ PIN 6 หลักเพื่อเข้าระบบ' : 'กรุณาใส่รหัส PIN เพื่อเข้าใช้งาน';
+  $('#pinInput').maxLength = LOCK_STAFF || SELF_HOST ? 6 : 8;
+  try { localStorage.setItem('rent_lock_staff', LOCK_STAFF ? '1' : ''); } catch(e){}
+  setTimeout(() => (LOCK_STAFF && !li.value ? li : $('#pinInput')).focus(), 30);
+}
 async function unlock(){
+  if(STAFF_ON && !SRV_ON && LOCK_STAFF){
+    const login = $('#staffLoginIn').value.trim(), pin = $('#pinInput').value.trim();
+    if(!login) return toast('กรุณากรอกเบอร์โทรหรือชื่อผู้ใช้', 'bad');
+    if(!/^\d{6}$/.test(pin)) return toast('กรุณาใส่ PIN ตัวเลข 6 หลัก', 'bad');
+    try { localStorage.setItem('rent_staff_login', login); } catch(e){}
+    $('#pinInput').value = '';
+    if(IS_GAS){ PIN = 's:' + login + ':' + pin; try { sessionStorage.setItem('rent_pin', PIN); } catch(e){} return load(); }
+    busy(true);
+    try { await Supa.staffLogin(login, pin); }
+    catch(e){ toast((e && e.message) || 'เข้าสู่ระบบไม่สำเร็จ', 'bad'); return; }
+    finally { busy(false); }
+    return load();
+  }
   if(SELF_HOST){
     const pin = $('#pinInput').value.trim();
     if(!/^\d{6}$/.test(pin)) return toast('กรุณาใส่ PIN ตัวเลข 6 หลัก', 'bad');
@@ -4401,7 +4454,7 @@ async function unlock(){
     finally { busy(false); }
     return load();
   }
-  if(STAFF_ON && isStaffLogin()){
+  if(SRV_ON && isStaffLogin()){
     const login = $('#loginEmail').value.trim(), pin = $('#loginPass').value.trim();
     if(!login) return toast('กรุณากรอกเบอร์โทรหรือชื่อผู้ใช้', 'bad');
     if(!/^\d{6}$/.test(pin)) return toast('กรุณาใส่ PIN ตัวเลข 6 หลัก', 'bad');
@@ -4441,8 +4494,11 @@ async function savePassword(){
 }
 async function logout(){
   if(!await confirmBox('ออกจากระบบ?')) return;
-  if(STAFF_ON) await dropPushOnLogout();
-  await Supa.signOut();
+  if(SRV_ON) await dropPushOnLogout();
+  if(IS_GAS){   // แพ็กเกจ B: ล้าง PIN ที่จำไว้ในแท็บนี้
+    PIN = ''; try { sessionStorage.removeItem('rent_pin'); } catch(e){}
+    ME = {staff:false, uid:'', ownerId:'', name:'', canExp:true, canRep:true, canDisc:true}; STAFF = []; applyRole();
+  } else await Supa.signOut();
   DB = {settings:{}, rooms:[], tenants:[], bills:[], expenses:[], repairs:[]};
   NAV_CLOSED = [];
   syncAccountUI();
@@ -4610,7 +4666,7 @@ function userTyping(){
 }
 let BG_AT = 0;
 async function bgRefresh(force){
-  if(DEMO || !STAFF_ON || ME.staff || document.hidden) return;
+  if(DEMO || !SRV_ON || ME.staff || document.hidden) return;
   if(!force && Date.now() - BG_AT < 15000) return;
   BG_AT = Date.now();
   try {
@@ -5752,7 +5808,12 @@ async function load(quiet){
   busy(true);
   try {
     const d = await api('GetAll');
-    if(d.locked){ if(d.wait) toast('ใส่ PIN ผิดหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่', 'bad'); else if($('#lock').classList.contains('show') && !IS_SUPA) toast('PIN ไม่ถูกต้อง', 'bad'); showLock(d.systemName); return; }
+    if(d.locked){
+      if(d.wait) toast('ใส่ PIN ผิดหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่', 'bad');
+      else if(d.staffOff) toast('บัญชีผู้ดูแลนี้ถูกระงับหรือถูกลบแล้ว กรุณาติดต่อเจ้าของหอ', 'bad');
+      else if($('#lock').classList.contains('show') && !IS_SUPA) toast(d.staffLogin ? 'เบอร์โทร/ชื่อผู้ใช้ หรือ PIN ไม่ถูกต้อง' : 'PIN ไม่ถูกต้อง', 'bad');
+      showLock(d.systemName); return;
+    }
     if(d.expired) return showExpired(d);
     $('#lock').classList.remove('show');
     DB = {settings:d.settings||{}, rooms:d.rooms||[], tenants:d.tenants||[], bills:d.bills||[], expenses:d.expenses||[], repairs:d.repairs||[], stays:d.stays||[], account:d.account||null, contact:d.contact||'', anns:d.anns||[]};
@@ -5763,14 +5824,15 @@ async function load(quiet){
       : IS_GAS ? DB.settings.bizMode : SELF_HOST ? SUPA_CFG.bizMode : 'both');    LIVE_DIRTY = false;
     if(isAdmin() && !DEMO) setBiz(adminBiz()); // @admin-line
     if(!quiet || !isAdmin()) pickViewAs(); // @admin-line
+    if(IS_GAS){ ME = Object.assign({staff:false, uid:'owner', ownerId:'owner', name:'', canExp:true, canRep:true, canDisc:true}, d.me || {}); setStaffList(d.staff || []); }
     if(STAFF_ON) applyRole();
     syncAccountUI();
     if(vendorView() && !quiet) cur = 'admin'; // @admin-line
     applyBrand(); render();
-    if(STAFF_ON){ startLive(); if(!NT.ready) loadNotifs().catch(() => {}); }
-    else { const first = !NT.ready; if(SELF_HOST && first) await mailLoad(); loadLocalNotifs(first); }   // B/C/ทดลอง: แจ้งเตือนคำนวณในเครื่อง
+    if(SRV_ON){ startLive(); if(!NT.ready) loadNotifs().catch(() => {}); }
+    else { const first = !NT.ready; if(SELF_HOST && first && !ME.staff) await mailLoad(); loadLocalNotifs(first); }   // B/C/ทดลอง: แจ้งเตือนคำนวณในเครื่อง
     // บริการ & แพ็กเกจ: โหลดเรื่องที่ร้านตอบกลับ (ลูกค้า) / นับเรื่องที่ลูกค้าแจ้งเข้ามา (แอดมิน) เพื่อขึ้นตัวเลขที่เมนู // @admin-line
-    if(STAFF_ON && !ME.staff){ if(isAdmin()){ if(typeof loadTicketCount === 'function') loadTicketCount(); } else if(!SUP.loaded) loadSupport(); } // @admin-line
+    if(SRV_ON && !ME.staff){ if(isAdmin()){ if(typeof loadTicketCount === 'function') loadTicketCount(); } else if(!SUP.loaded) loadSupport(); } // @admin-line
   } catch(e){
     $('#view').innerHTML = `<div class="card">${emptyBox('alert', 'โหลดข้อมูลไม่สำเร็จ: ' + esc((e && e.message) || e), `<button class="btn btn-primary" onclick="load()">ลองอีกครั้ง</button>`)}</div>`;
   } finally { busy(false); $('#splash').classList.add('hide'); }
